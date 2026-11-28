@@ -1,0 +1,2541 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Кинопоиск — Прототип фичи «Выбрать вместе»</title>
+
+  <!-- Google Font: Golos Text -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Golos Text"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            kp: {
+              black: '#000000',
+              surface: '#1A1A1C',
+              card: '#161618',
+              btn: '#202022',
+              btnHover: '#2C2C2E',
+              orange: '#FF5500',
+              muted: '#8E8E93',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* =========================================================
+       1. BASE & PRESENTATION STAGE
+       ========================================================= */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      background-color: #0D0D0F;
+      color: #FFFFFF;
+      font-family: 'Golos Text', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .stage-bg {
+      background:
+        radial-gradient(640px circle at 50% 40%, rgba(255, 85, 0, 0.06), transparent 65%),
+        radial-gradient(520px circle at 72% 24%, rgba(122, 66, 244, 0.05), transparent 60%),
+        #0D0D0F;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* =========================================================
+       2. REALISTIC IPHONE FRAME (390×844 VIEWPORT)
+       ========================================================= */
+    .phone-frame {
+      position: relative;
+      width: 412px;
+      height: 866px;
+      max-height: calc(100vh - 32px);
+      aspect-ratio: 412 / 866;
+      background: #000000;
+      border-radius: 54px;
+      padding: 11px;
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.14),
+        0 0 0 4px #1E1E20,
+        0 0 0 5px rgba(255, 255, 255, 0.06),
+        0 34px 90px rgba(0, 0, 0, 0.88),
+        0 8px 24px rgba(0, 0, 0, 0.65);
+      flex-shrink: 0;
+    }
+
+    .phone-frame::before {
+      content: '';
+      position: absolute;
+      left: -6px;
+      top: 146px;
+      width: 3px;
+      height: 54px;
+      background: #2C2C2E;
+      border-radius: 2px 0 0 2px;
+      box-shadow: 0 68px 0 #2C2C2E, 0 -44px 0 -0.5px #2C2C2E;
+      pointer-events: none;
+    }
+    .phone-frame::after {
+      content: '';
+      position: absolute;
+      right: -6px;
+      top: 186px;
+      width: 3px;
+      height: 78px;
+      background: #2C2C2E;
+      border-radius: 0 2px 2px 0;
+      pointer-events: none;
+    }
+
+    @media (max-width: 450px) {
+      .phone-frame {
+        width: calc(100vw - 16px);
+        height: min(844px, calc(100vh - 20px));
+        border-radius: 42px;
+        padding: 8px;
+      }
+      .phone-frame::before, .phone-frame::after { display: none; }
+    }
+
+    .phone-screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #000000;
+      border-radius: 44px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (max-width: 450px) {
+      .phone-screen { border-radius: 34px; }
+    }
+
+    /* Dynamic Island & Home Indicator (strictly pointer-events: none) */
+    .dynamic-island {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 112px;
+      height: 30px;
+      background: #000000;
+      border-radius: 999px;
+      z-index: 75;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 10px;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
+      pointer-events: none;
+    }
+    .island-lens {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #2b3a67, #0b0e17 65%, #000 100%);
+    }
+
+    .home-indicator {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 134px;
+      height: 5px;
+      background: #FFFFFF;
+      border-radius: 999px;
+      z-index: 85;
+      pointer-events: none;
+    }
+
+    /* =========================================================
+       3. KINOPOISK IOS DESIGN SYSTEM COMPONENTS
+       ========================================================= */
+    .kp-wordmark-text {
+      font-family: 'Golos Text', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 23px;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.028em;
+      color: #FFFFFF;
+      display: inline-block;
+      transform: scaleX(0.89);
+      transform-origin: left center;
+      margin-left: 2px;
+    }
+
+    /* Yandex Plus Avatar Ring */
+    .plus-ring {
+      background: linear-gradient(135deg, #FF5277 0%, #D438FF 50%, #4E4BFF 100%);
+      padding: 2.5px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .plus-ring-gap {
+      background: #000000;
+      padding: 2.5px;
+      border-radius: 50%;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .plus-avatar-core {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: #F2F3F7;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      line-height: 1;
+    }
+
+    /* Horizontal Top Tabs */
+    .kp-top-tab {
+      position: relative;
+      font-size: 15.5px;
+      line-height: 1.2;
+      padding-bottom: 8.5px;
+      flex-shrink: 0;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: color 0.15s ease;
+    }
+    .kp-top-tab.active {
+      color: #FFFFFF;
+      font-weight: 700;
+    }
+    .kp-top-tab.active::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 2.5px;
+      background: #FF5500;
+      border-radius: 1px;
+    }
+    .kp-top-tab.inactive {
+      color: #8E8E93;
+      font-weight: 600;
+    }
+
+    /* Hero Display Title */
+    .hero-title-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 0.90;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: -0.025em;
+      transform: scaleX(1.06);
+      pointer-events: none;
+    }
+
+    /* Primary Kinopoisk Orange-Amber Radial CTA Pill */
+    .btn-kp-orange {
+      background: radial-gradient(circle at 85% 90%, #FFB800 0%, #FF7A00 35%, #FF5500 75%);
+      border-radius: 999px;
+      color: #FFFFFF;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.14s ease, filter 0.14s ease, opacity 0.14s ease;
+    }
+    .btn-kp-orange:active {
+      transform: scale(0.96);
+      filter: brightness(0.94);
+    }
+
+    /* Secondary 50x50px Hero Circle Buttons */
+    .btn-kp-circle {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: #202022;
+      color: #FFFFFF;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.14s ease, background 0.14s ease, color 0.14s ease;
+    }
+    .btn-kp-circle:hover { background: #2C2C2E; }
+    .btn-kp-circle:active { transform: scale(0.94); }
+    .btn-kp-circle.active-orange {
+      background: rgba(255, 85, 0, 0.22);
+      color: #FF5500;
+    }
+
+    .btn-kp-white {
+      background: #FFFFFF;
+      color: #000000;
+      border-radius: 999px;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.14s ease, opacity 0.14s ease;
+    }
+    .btn-kp-white:active { transform: scale(0.96); opacity: 0.9; }
+
+    .btn-kp-gray {
+      background: #202022;
+      color: #FFFFFF;
+      border-radius: 999px;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.14s ease, background 0.14s ease;
+    }
+    .btn-kp-gray:hover { background: #2C2C2E; }
+    .btn-kp-gray:active { transform: scale(0.96); }
+
+    /* Entry Point Widget Card (Clean gradient border, pointer-events: none on pseudo) */
+    .kp-entry-card {
+      position: relative;
+      background: #161618;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 0 24px rgba(212, 56, 255, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .kp-entry-card:active {
+      transform: scale(0.985);
+    }
+    .kp-entry-glow {
+      position: absolute;
+      inset: 0;
+      border-radius: 20px;
+      background: linear-gradient(120deg, rgba(255, 85, 0, 0.14) 0%, rgba(212, 56, 255, 0.10) 55%, rgba(78, 75, 255, 0.14) 100%);
+      pointer-events: none;
+    }
+
+    /* =========================================================
+       4. EXACT RATING BADGES (PIXEL-PERFECT, UNIFIED SIZES)
+       ========================================================= */
+    .kp-rate {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+      flex-shrink: 0;
+      border-radius: 0px;
+      border: none;
+      box-shadow: none;
+      font-family: 'Golos Text', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      user-select: none;
+    }
+    .kp-rate-gold {
+      background: linear-gradient(180deg, #F6CA4E 0%, #D9AD44 55%, #B08E43 100%);
+      color: #000000;
+    }
+    .kp-rate-green {
+      background: #32A832;
+      color: #FFFFFF;
+    }
+    .kp-rate-gray {
+      background: #777777;
+      color: #FFFFFF;
+    }
+
+    /* Identical fixed dimensions regardless of color */
+    .kp-rate-sm {
+      width: 44px;
+      height: 22px;
+      font-size: 12px;
+      gap: 1.5px;
+    }
+    .kp-rate-md {
+      width: 48px;
+      height: 24px;
+      font-size: 13px;
+      gap: 2px;
+    }
+    .kp-rate-lg {
+      width: 60px;
+      height: 30px;
+      font-size: 16.5px;
+      gap: 2.5px;
+    }
+
+    .kp-laurel {
+      display: block;
+      width: auto;
+      flex-shrink: 0;
+    }
+    .kp-rate-sm .kp-laurel { height: 15px; }
+    .kp-rate-md .kp-laurel { height: 17px; }
+    .kp-rate-lg .kp-laurel { height: 21px; }
+    .kp-laurel-right { transform: scaleX(-1); }
+
+    /* =========================================================
+       5. FILTER PILLS, TAB BAR, SCREENS, SWIPE, SHEETS, TOAST
+       ========================================================= */
+    .pill-chip {
+      padding: 9px 15px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 600;
+      background: #202022;
+      color: #FFFFFF;
+      border: none;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+    }
+    .pill-chip:hover { background: #2C2C2E; }
+    .pill-chip:active { transform: scale(0.95); }
+    .pill-chip.active {
+      background: #FFFFFF;
+      color: #000000;
+      font-weight: 700;
+    }
+
+    .kp-tabbar {
+      background: rgba(18, 18, 20, 0.72);
+      backdrop-filter: blur(26px) saturate(150%);
+      -webkit-backdrop-filter: blur(26px) saturate(150%);
+      border-top: 1px solid rgba(255, 255, 255, 0.04);
+      height: 82px;
+      padding-bottom: 22px;
+      z-index: 40;
+    }
+
+    .kp-glass-pill {
+      background: rgba(20, 20, 22, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+    }
+
+    /* Screens: display: none when inactive so NOTHING can ever intercept clicks */
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      background: #000000;
+      z-index: 10;
+    }
+    .screen.active {
+      display: flex;
+      z-index: 20;
+    }
+
+    /* Swipe Cards */
+    .swipe-card {
+      position: absolute;
+      inset: 0;
+      border-radius: 22px;
+      overflow: hidden;
+      background: #1A1A1C;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.75);
+      touch-action: none;
+      user-select: none;
+      cursor: grab;
+      will-change: transform, opacity;
+    }
+    .swipe-card:active { cursor: grabbing; }
+    .swipe-card.spring-back {
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+    .swipe-card.fly-out {
+      transition: transform 0.30s cubic-bezier(0.32, 0, 0.67, 0), opacity 0.26s ease;
+    }
+
+    .stamp {
+      position: absolute;
+      top: 62px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 30;
+    }
+    .stamp-like {
+      left: 18px;
+      transform: rotate(-10deg);
+      color: #4ADE80;
+      border: 2.5px solid #4ADE80;
+      background: rgba(14, 34, 20, 0.82);
+    }
+    .stamp-pass {
+      right: 18px;
+      transform: rotate(10deg);
+      color: #FF5533;
+      border: 2.5px solid #FF5533;
+      background: rgba(42, 16, 14, 0.82);
+    }
+
+    /* Bottom Sheet (strictly pointer-events: none when closed) */
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(4px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+      z-index: 60;
+    }
+    .sheet-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .bottom-sheet {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      max-height: 82%;
+      background: #1A1A1C;
+      border-radius: 24px 24px 0 0;
+      transform: translateY(104%);
+      pointer-events: none;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 65;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.8);
+    }
+    .bottom-sheet.open {
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    /* Toast (always pointer-events: none) */
+    .kp-toast {
+      position: absolute;
+      top: 50px;
+      left: 14px;
+      right: 14px;
+      z-index: 80;
+      background: rgba(28, 28, 30, 0.96);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      padding: 10px 16px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+      transform: translateY(-16px);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+    .kp-toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    /* iOS Switch */
+    .ios-switch {
+      width: 44px;
+      height: 26px;
+      border-radius: 999px;
+      background: #3A3A3C;
+      position: relative;
+      transition: background 0.2s ease;
+      cursor: pointer;
+      flex-shrink: 0;
+      border: none;
+      padding: 0;
+    }
+    .ios-switch.on { background: #32A832; }
+    .ios-switch-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+    }
+    .ios-switch.on .ios-switch-thumb { transform: translateX(18px); }
+
+    @keyframes heartPop {
+      0%, 100% { transform: scale(1); }
+      40% { transform: scale(1.16); }
+      70% { transform: scale(0.95); }
+    }
+    .heart-pop { animation: heartPop 1.4s ease-in-out infinite; }
+  </style>
+</head>
+
+<body class="stage-bg flex flex-col lg:flex-row items-center justify-center min-h-screen gap-6 lg:gap-9 px-3 py-4">
+
+  <!-- =========================================================
+       EXTERNAL REVIEWER DEMO TOOLBAR («Панель ревьюера»)
+       ========================================================= -->
+  <aside class="w-full max-w-[390px] lg:w-[296px] bg-[#161618]/95 backdrop-blur-xl border border-white/10 rounded-[24px] p-4 sm:p-5 flex flex-col gap-3.5 shadow-2xl order-2 lg:order-1">
+    <div class="flex items-center gap-2.5">
+      <div class="w-2.5 h-2.5 rounded-full bg-[#FF5500] shrink-0"></div>
+      <div>
+        <div class="text-[14px] font-bold text-white leading-tight">Панель ревьюера</div>
+        <div class="text-[11.5px] text-[#8E8E93] mt-0.5">Кинопоиск • «Выбрать вместе»</div>
+      </div>
+    </div>
+
+    <div class="h-[1px] bg-white/10"></div>
+
+    <div class="flex flex-col gap-2">
+      <button type="button" id="revResetHome" class="w-full px-3.5 py-2.5 rounded-full bg-[#202022] hover:bg-[#2C2C2E] text-[12.5px] font-semibold text-white text-left flex items-center justify-between transition active:scale-[0.98] cursor-pointer">
+        <span>Сбросить демо</span>
+        <span class="text-[#FF5500] text-[14px]">↺</span>
+      </button>
+      <button type="button" id="revQuickMatch" class="w-full px-3.5 py-2.5 rounded-full bg-[#202022] hover:bg-[#2C2C2E] text-[12.5px] font-semibold text-white text-left flex items-center justify-between transition active:scale-[0.98] cursor-pointer">
+        <span>Экран «Есть мэтч!»</span>
+        <span class="text-[#FF5277] text-[13px]">♥</span>
+      </button>
+      <button type="button" id="revQuickAntiDeadlock" class="w-full px-3.5 py-2.5 rounded-full bg-[#202022] hover:bg-[#2C2C2E] text-[12.5px] font-semibold text-white text-left flex items-center justify-between transition active:scale-[0.98] cursor-pointer">
+        <span>Экран «Анти-тупик»</span>
+        <span class="text-[#FFB800] text-[13px]">✦</span>
+      </button>
+    </div>
+
+    <!-- Edge Case Toggle: Empty Watchlist -->
+    <div class="rounded-[18px] bg-[#1A1A1C] border border-white/8 p-3.5 flex items-center justify-between gap-3">
+      <div>
+        <div class="text-[12.5px] font-bold text-white leading-snug">Edge case: Пустой «Буду смотреть»</div>
+        <div class="text-[11px] text-[#8E8E93] leading-snug mt-0.5">Если у обоих списки пусты</div>
+      </div>
+      <button type="button" id="revEmptyWatchlistToggle" class="ios-switch" role="switch" aria-checked="false" aria-label="Пустой Буду смотреть">
+        <span class="ios-switch-thumb"></span>
+      </button>
+    </div>
+
+    <div class="text-[11px] text-[#8E8E93] leading-relaxed hidden lg:block">
+      Свайпайте карточки мышью или клавишами <span class="text-white/85 font-semibold">← / →</span>, <span class="text-white/85 font-semibold">↑</span> (подробнее), <span class="text-white/85 font-semibold">Z</span> (отмена).
+    </div>
+  </aside>
+
+  <!-- =========================================================
+       REALISTIC IPHONE FRAME (390×844)
+       ========================================================= -->
+  <main class="phone-frame order-1 lg:order-2" aria-label="Прототип приложения Кинопоиск">
+    <div class="phone-screen" id="phoneScreen">
+
+      <!-- Dynamic Island -->
+      <div class="dynamic-island"><div class="island-lens"></div></div>
+
+      <!-- iOS Status Bar -->
+      <div class="absolute top-0 left-0 right-0 h-[44px] px-6 flex items-center justify-between z-[72] pointer-events-none select-none">
+        <span class="text-[14px] font-bold tracking-tight text-white tabular-nums">23:40</span>
+        <div class="flex items-center gap-1.5 text-white">
+          <svg class="w-[16px] h-[11px]" viewBox="0 0 18 12" fill="currentColor">
+            <rect x="0" y="7.5" width="3" height="4.5" rx="0.8"/>
+            <rect x="4.5" y="5.2" width="3" height="6.8" rx="0.8"/>
+            <rect x="9" y="2.8" width="3" height="9.2" rx="0.8"/>
+            <rect x="13.5" y="0" width="3" height="12" rx="0.8"/>
+          </svg>
+          <svg class="w-[15px] h-[11px]" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M1.5 4.2C5.2 0.8 10.8 0.8 14.5 4.2"/>
+            <path d="M4.2 7C6.4 5 9.6 5 11.8 7"/>
+            <circle cx="8" cy="10.2" r="1.15" fill="currentColor" stroke="none"/>
+          </svg>
+          <div class="flex items-center gap-[1.5px]">
+            <div class="h-[13px] min-w-[26px] px-[4px] rounded-[4px] bg-[#34C759] flex items-center justify-center text-[9.5px] font-extrabold text-white leading-none tabular-nums">
+              84
+            </div>
+            <div class="w-[1.5px] h-[4.5px] bg-white/45 rounded-r-sm"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- In-phone Toast -->
+      <div id="kpToast" class="kp-toast" role="status" aria-live="polite">
+        <span id="kpToastDot" class="w-2 h-2 rounded-full bg-[#FF5500] shrink-0"></span>
+        <span id="kpToastText">Уведомление</span>
+      </div>
+
+      <!-- =======================================================
+           SCREEN 1 — ГЛАВНОЕ (KINOPOISK IOS HOME)
+           ======================================================= -->
+      <section id="screenHome" class="screen active">
+        <div id="homeScrollArea" class="h-full overflow-y-auto no-scrollbar pb-[100px] relative z-[1]">
+
+          <!-- Header: Official Kinopoisk Logo + Notification Bell + Yandex Plus Avatar -->
+          <div class="pt-[50px] px-4 pb-2.5 flex items-center justify-between bg-[#000000] sticky top-0 z-30">
+            <div class="flex items-center select-none" aria-label="Кинопоиск">
+              <!-- Official exact vector wordmark «КИНОПОИСК» matching reference height, weight & geometry -->
+              <svg class="h-[24px] w-auto shrink-0 block" viewBox="0 -3 722 106" fill="none" aria-hidden="true">
+                <defs>
+                  <mask id="kpExactRayK">
+                    <rect x="0" y="0" width="82" height="100" fill="#FFFFFF" />
+                    <polygon points="17,0 33,0 17,32" fill="#000000" />
+                    <polygon points="56,0 82,0 26,39" fill="#000000" />
+                    <polygon points="82,19 82,38 32,47" fill="#000000" />
+                    <polygon points="82,62 82,81 32,53" fill="#000000" />
+                    <polygon points="82,100 56,100 26,61" fill="#000000" />
+                    <polygon points="33,100 17,100 17,68" fill="#000000" />
+                  </mask>
+                </defs>
+                <!-- Rayed К -->
+                <rect x="0" y="0" width="82" height="100" fill="#FFFFFF" mask="url(#kpExactRayK)" />
+                <!-- И -->
+                <path d="M96 0 H116 V58 L145 0 H164 V100 H144 V42 L115 100 H96 Z" fill="#FFFFFF" />
+                <!-- Н -->
+                <path d="M177 0 H197 V40 H224 V0 H244 V100 H224 V58 H197 V100 H177 Z" fill="#FFFFFF" />
+                <!-- О -->
+                <path fill-rule="evenodd" d="M290.5 -2 C311.1 -2 326 18.8 326 50 C326 81.2 311.1 102 290.5 102 C269.9 102 255 81.2 255 50 C255 18.8 269.9 -2 290.5 -2 Z M290.5 16 C281.5 16 275 28.2 275 50 C275 71.8 281.5 84 290.5 84 C299.5 84 306 71.8 306 50 C306 28.2 299.5 16 290.5 16 Z" fill="#FFFFFF" />
+                <!-- П -->
+                <path d="M337 0 H404 V100 H384 V18.5 H357 V100 H337 Z" fill="#FFFFFF" />
+                <!-- О -->
+                <path fill-rule="evenodd" d="M450.5 -2 C471.1 -2 486 18.8 486 50 C486 81.2 471.1 102 450.5 102 C429.9 102 415 81.2 415 50 C415 18.8 429.9 -2 450.5 -2 Z M450.5 16 C441.5 16 435 28.2 435 50 C435 71.8 441.5 84 450.5 84 C459.5 84 466 71.8 466 50 C466 28.2 459.5 16 450.5 16 Z" fill="#FFFFFF" />
+                <!-- И -->
+                <path d="M497 0 H517 V58 L546 0 H565 V100 H545 V42 L516 100 H497 Z" fill="#FFFFFF" />
+                <!-- С -->
+                <path d="M611.5 -2 C590.9 -2 576 18.8 576 50 C576 81.2 590.9 102 611.5 102 C628.5 102 639.5 91 642.5 71 L623 66.5 C620.8 78.5 617.5 84 611.5 84 C602.5 84 596 71.8 596 50 C596 28.2 602.5 16 611.5 16 C617.5 16 620.8 21.5 623 33.5 L642.5 29 C639.5 9 628.5 -2 611.5 -2 Z" fill="#FFFFFF" />
+                <!-- К -->
+                <path d="M654 0 H674 V42 L698 0 H720 L692 47 L722 100 H699 L678 58 L674 64 V100 H654 Z" fill="#FFFFFF" />
+              </svg>
+            </div>
+
+            <div class="flex items-center gap-[16px]">
+              <!-- Notification Bell Icon with Orange Unread Dot & Black Cutout Ring -->
+              <button type="button" id="btnHeaderBell" class="flex items-center justify-center w-[24px] h-[24px] bg-transparent border-0 p-0 cursor-pointer active:scale-90 transition" title="Уведомления" aria-label="Уведомления">
+                <svg class="w-[24px] h-[24px] block" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M6.5 16.5V10.5A5.5 5.5 0 0 1 17.5 10.5V16.5" stroke="#A3A3A3" stroke-width="2.2" stroke-linecap="butt" stroke-linejoin="miter" />
+                  <line x1="4.5" y1="16.5" x2="19.5" y2="16.5" stroke="#A3A3A3" stroke-width="2.2" stroke-linecap="butt" />
+                  <path d="M9.6 19.1A2.4 2.4 0 0 0 14.4 19.1Z" fill="#A3A3A3" />
+                  <circle cx="17.2" cy="7.0" r="4.2" fill="#FF5500" stroke="#000000" stroke-width="2.6" />
+                </svg>
+              </button>
+
+              <button type="button" id="btnHeaderAvatar" class="plus-ring w-[36px] h-[36px] cursor-pointer active:scale-95 transition" title="Профиль">
+                <span class="plus-ring-gap">
+                  <span class="plus-avatar-core">
+                    <span class="text-[16px] leading-none">🦖</span>
+                  </span>
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Horizontal Top Tabs -->
+          <div id="topTabsBar" class="px-4 pt-1 pb-2 flex items-center gap-[22px] overflow-x-auto no-scrollbar bg-[#000000]">
+            <button type="button" data-top-tab="Моё кино" class="kp-top-tab active">Моё кино</button>
+            <button type="button" data-top-tab="Детям" class="kp-top-tab inactive">Детям</button>
+            <button type="button" data-top-tab="Спорт" class="kp-top-tab inactive">Спорт</button>
+            <button type="button" data-top-tab="Каналы" class="kp-top-tab inactive">Каналы</button>
+            <button type="button" data-top-tab="Загрузки" class="kp-top-tab inactive">Загрузки</button>
+          </div>
+
+          <!-- Hero Banner: Грязные деньги -->
+          <div class="relative w-full h-[438px] overflow-hidden bg-[#0D0D0F]">
+            <div id="homeHeroArt" class="absolute inset-0 pointer-events-none"></div>
+            <div class="absolute inset-0 bg-gradient-to-b from-[#000000]/25 via-[#000000]/20 to-[#000000] pointer-events-none"></div>
+            <div class="absolute inset-x-0 bottom-0 h-[270px] bg-gradient-to-t from-[#000000] via-[#000000]/88 to-transparent pointer-events-none"></div>
+
+            <div class="absolute inset-x-0 bottom-0 px-5 pb-3 flex flex-col items-center text-center z-10">
+              <div class="hero-title-wrap mb-2.5">
+                <span class="text-[31px] text-[#FCE078] drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]">ГРЯЗНЫЕ</span>
+                <span class="text-[31px] text-[#6E7B73] drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]">ДЕНЬГИ</span>
+              </div>
+
+              <div class="inline-flex items-center gap-1.5 mb-2.5 select-none">
+                <svg width="13" height="16" viewBox="0 0 13 16" fill="none" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="kpTop10Bolt" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#FFFFFF" />
+                      <stop offset="100%" stop-color="#C8B6FF" />
+                    </linearGradient>
+                  </defs>
+                  <path d="M7.6 0.5L1 9.2H6.1L4.9 15.5L12 6.6H6.8L7.6 0.5Z" fill="url(#kpTop10Bolt)" />
+                </svg>
+                <span class="text-[14.5px] font-bold text-[#EAE2F8] tracking-[-0.01em]">Топ-10</span>
+              </div>
+
+              <p class="text-[13.5px] leading-[1.35] text-white/90 max-w-[320px] mb-4">
+                Один остров, два спеца — и миллиард, который нужно украсть. Азартный экшен Гая Ричи
+              </p>
+
+              <!-- Primary CTA Row -->
+              <div class="flex items-center justify-center gap-3 mb-5">
+                <button type="button" id="btnHeroWatch" class="btn-kp-orange h-[50px] px-[32px] text-[16.5px] inline-flex items-center justify-center gap-[10px]">
+                  <svg width="13" height="15" viewBox="0 0 13 15" fill="none" class="shrink-0" aria-hidden="true">
+                    <polygon points="0,0 13,7.5 0,15" fill="#FFFFFF" />
+                  </svg>
+                  <span>Смотреть</span>
+                </button>
+
+                <button type="button" id="btnHeroBookmark" class="btn-kp-circle" title="Буду смотреть" aria-label="Буду смотреть">
+                  <svg class="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                    <path d="M14.5 4.5H5.5V20L11 16.4L16.5 20V11.5" />
+                    <line x1="18.5" y1="3.5" x2="18.5" y2="9.5" stroke-linecap="butt" />
+                    <line x1="15.5" y1="6.5" x2="21.5" y2="6.5" stroke-linecap="butt" />
+                  </svg>
+                </button>
+
+                <button type="button" id="btnHeroHide" class="btn-kp-circle" title="Скрыть" aria-label="Скрыть">
+                  <svg class="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="8.5" />
+                    <line x1="8.5" y1="12" x2="15.5" y2="12" />
+                  </svg>
+                </button>
+              </div>
+
+              <!-- 8-Dot Carousel Indicator -->
+              <div class="flex items-center justify-center gap-2">
+                <span class="w-[24px] h-[5.5px] rounded-full bg-white"></span>
+                <span class="w-[5.5px] h-[5.5px] rounded-full bg-white/35"></span>
+                <span class="w-[5.5px] h-[5.5px] rounded-full bg-white/35"></span>
+                <span class="w-[5.5px] h-[5.5px] rounded-full bg-white/35"></span>
+                <span class="w-[5.5px] h-[5.5px] rounded-full bg-white/35"></span>
+                <span class="w-[5.5px] h-[5.5px] rounded-full bg-white/35"></span>
+                <span class="w-[5.5px] h-[5.5px] rounded-full bg-white/35"></span>
+                <span class="w-[5.5px] h-[5.5px] rounded-full bg-white/35"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Feature Entry Point Widget: «Выбрать вместе» -->
+          <div class="px-4 mt-4">
+            <div id="entryTogetherCard" role="button" tabindex="0" class="kp-entry-card p-4 overflow-hidden">
+              <div class="kp-entry-glow"></div>
+              <div class="relative z-10 flex items-center justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <div class="inline-flex items-center gap-1.5 mb-1.5">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider text-white" style="background: linear-gradient(90deg, #FF5500, #D438FF);">Новое</span>
+                    <span class="text-[11.5px] font-semibold text-white/70">Совместный режим</span>
+                  </div>
+                  <h3 class="text-[17.5px] font-extrabold text-white leading-tight">Выбрать вместе</h3>
+                  <p class="text-[12.5px] text-white/75 leading-snug mt-1">
+                    Свайпайте фильмы вдвоём — найдём совпадение за минуту
+                  </p>
+                </div>
+
+                <div class="flex flex-col items-end gap-2 shrink-0">
+                  <div class="flex items-center">
+                    <div class="plus-ring w-[30px] h-[30px] -mr-2 z-10">
+                      <div class="plus-ring-gap">
+                        <div class="plus-avatar-core"><span class="text-[12px]">🦖</span></div>
+                      </div>
+                    </div>
+                    <div class="plus-ring w-[30px] h-[30px]">
+                      <div class="plus-ring-gap">
+                        <div class="w-full h-full rounded-full bg-gradient-to-br from-[#7A42F4] to-[#D438FF] flex items-center justify-center text-[9px] font-extrabold text-white">СА</div>
+                      </div>
+                    </div>
+                  </div>
+                  <span class="btn-kp-orange px-3.5 h-[30px] text-[12px] inline-flex items-center justify-center">Начать</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Carousel 1: Сериалы на основе ваших интересов -->
+          <div class="mt-6">
+            <div class="px-4 flex items-baseline justify-between mb-3">
+              <h2 class="text-[19px] font-bold text-white leading-tight">Сериалы на основе ваших интересов</h2>
+              <button type="button" data-action="open-setup" class="text-[15px] font-semibold text-[#FF5500] shrink-0 ml-2 bg-transparent border-0 cursor-pointer">Все</button>
+            </div>
+            <div id="homeInterestsCarousel" class="flex gap-2.5 overflow-x-auto no-scrollbar px-4"></div>
+          </div>
+
+          <!-- Carousel 2: Вы хотели посмотреть -->
+          <div class="mt-6">
+            <div class="px-4 flex items-baseline justify-between mb-3">
+              <h2 class="text-[19px] font-bold text-white leading-tight">Вы хотели посмотреть</h2>
+              <button type="button" data-action="open-setup-watchlist" class="text-[15px] font-semibold text-[#FF5500] shrink-0 ml-2 bg-transparent border-0 cursor-pointer">Все</button>
+            </div>
+            <div id="homeWatchlistCarousel" class="flex gap-2.5 overflow-x-auto no-scrollbar px-4"></div>
+          </div>
+        </div>
+
+        <!-- Exact 5-Tab Translucent Frosted-Glass Bottom Navigation Bar -->
+        <nav id="bottomTabBar" class="kp-tabbar absolute bottom-0 left-0 right-0 px-1 grid grid-cols-5 items-center z-40" aria-label="Навигация">
+          <button type="button" data-tab="Главное" class="flex flex-col items-center justify-center text-[#FF5500] w-full bg-transparent border-0 cursor-pointer transition">
+            <svg class="w-[22px] h-[22px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2.5L2.5 10.4V21.5H9.2V14.2H14.8V21.5H21.5V10.4L12 2.5Z" />
+            </svg>
+            <span class="text-[10px] font-medium leading-none mt-[5px] whitespace-nowrap">Главное</span>
+          </button>
+
+          <button type="button" data-tab="Что смотреть" class="flex flex-col items-center justify-center text-[#9A9A9E] hover:text-white/85 w-full bg-transparent border-0 cursor-pointer transition">
+            <svg class="w-[22px] h-[22px]" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="3.5" y="3.5" width="17" height="17" stroke="currentColor" stroke-width="2" />
+              <polygon points="10,8.2 16,12 10,15.8" fill="currentColor" />
+            </svg>
+            <span class="text-[10px] font-medium leading-none mt-[5px] whitespace-nowrap">Что смотреть</span>
+          </button>
+
+          <button type="button" data-tab="Билеты" class="flex flex-col items-center justify-center text-[#9A9A9E] hover:text-white/85 w-full bg-transparent border-0 cursor-pointer transition">
+            <svg class="w-[22px] h-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+              <g transform="rotate(-45 12 12)">
+                <path d="M2 6.5H22V9.6A2.4 2.4 0 0 0 22 14.4V17.5H2V14.4A2.4 2.4 0 0 0 2 9.6Z" />
+                <line x1="10.2" y1="9.6" x2="10.2" y2="14.4" stroke-width="1.9" stroke-linecap="butt" />
+                <line x1="13.8" y1="9.6" x2="13.8" y2="14.4" stroke-width="1.9" stroke-linecap="butt" />
+              </g>
+            </svg>
+            <span class="text-[10px] font-medium leading-none mt-[5px] whitespace-nowrap">Билеты</span>
+          </button>
+
+          <button type="button" data-tab="Моё" class="flex flex-col items-center justify-center text-[#9A9A9E] hover:text-white/85 w-full bg-transparent border-0 cursor-pointer transition">
+            <svg class="w-[22px] h-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+              <path d="M4.5 7H15.5V21.2L10 17.6L4.5 21.2V7Z" />
+              <path d="M8.5 3H19.5V17.2" />
+            </svg>
+            <span class="text-[10px] font-medium leading-none mt-[5px] whitespace-nowrap">Моё</span>
+          </button>
+
+          <button type="button" data-tab="Поиск" class="flex flex-col items-center justify-center text-[#9A9A9E] hover:text-white/85 w-full bg-transparent border-0 cursor-pointer transition">
+            <svg class="w-[22px] h-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="butt" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="7" />
+              <line x1="15.6" y1="15.6" x2="21.2" y2="21.2" />
+            </svg>
+            <span class="text-[10px] font-medium leading-none mt-[5px] whitespace-nowrap">Поиск</span>
+          </button>
+        </nav>
+      </section>
+
+      <!-- =======================================================
+           SCREEN 2 — НАСТРОЙКА КОМНАТЫ («Выбрать вместе»)
+           ======================================================= -->
+      <section id="screenSetup" class="screen">
+        <div class="pt-[50px] px-4 pb-3 flex items-center justify-between shrink-0 bg-[#000000]">
+          <button type="button" data-nav="screenHome" class="w-9 h-9 rounded-full bg-[#202022] hover:bg-[#2C2C2E] flex items-center justify-center text-white border-0 cursor-pointer transition active:scale-95" aria-label="Назад">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <h2 class="text-[17px] font-bold text-white">Выбрать вместе</h2>
+          <div class="w-9"></div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto no-scrollbar px-4 pb-[116px] space-y-5">
+
+          <!-- Participants Card -->
+          <div class="bg-[#1A1A1C] rounded-[22px] p-4">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-[13px] font-bold text-[#8E8E93]">Участники</span>
+              <button type="button" id="btnInviteLink" class="px-3.5 py-1.5 rounded-full bg-[#202022] hover:bg-[#2C2C2E] text-[12.5px] font-semibold text-white flex items-center gap-1.5 border-0 cursor-pointer transition active:scale-95">
+                <svg class="w-3.5 h-3.5 text-[#FF5500]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                Пригласить
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 mb-3.5">
+              <div class="bg-[#121214] rounded-[16px] p-2.5 flex items-center gap-2.5">
+                <div class="plus-ring w-[38px] h-[38px]">
+                  <div class="plus-ring-gap">
+                    <div class="plus-avatar-core"><span class="text-[16px]">🦖</span></div>
+                  </div>
+                </div>
+                <div class="min-w-0">
+                  <div class="text-[13.5px] font-bold text-white leading-tight truncate">Вы</div>
+                  <div class="text-[11px] font-semibold text-[#32A832] flex items-center gap-1 mt-0.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#32A832]"></span>Готов
+                  </div>
+                </div>
+              </div>
+
+              <div class="bg-[#121214] rounded-[16px] p-2.5 flex items-center gap-2.5">
+                <div id="partnerAvatarRing" class="plus-ring w-[38px] h-[38px] transition-opacity">
+                  <div class="plus-ring-gap">
+                    <div class="w-full h-full rounded-full bg-gradient-to-br from-[#7A42F4] to-[#D438FF] flex items-center justify-center text-[11px] font-extrabold text-white">СА</div>
+                  </div>
+                </div>
+                <div class="min-w-0">
+                  <div class="text-[13.5px] font-bold text-white leading-tight truncate">Саша</div>
+                  <div id="partnerStatusText" class="text-[11px] font-semibold text-[#32A832] flex items-center gap-1 mt-0.5 truncate">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#32A832] shrink-0"></span>В комнате ✓
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+              <span id="partnerSwitchLabel" class="text-[12.5px] font-medium text-white/85">Саша уже в комнате ✓</span>
+              <button type="button" id="partnerToggle" class="ios-switch on" role="switch" aria-checked="true" aria-label="Статус Саши">
+                <span class="ios-switch-thumb"></span>
+              </button>
+            </div>
+
+            <button type="button" id="btnSimulatePartnerJoin" class="hidden mt-3 w-full py-2 rounded-full bg-[#202022] hover:bg-[#2C2C2E] text-[12.5px] font-semibold text-[#FF5500] border-0 cursor-pointer transition">
+              Симулировать вход Саши
+            </button>
+          </div>
+
+          <!-- Filter 1: Откуда брать фильмы -->
+          <div>
+            <div class="text-[14px] font-bold text-white mb-2.5">Откуда брать фильмы</div>
+            <div class="flex flex-wrap gap-2" data-filter-group="source">
+              <button type="button" class="pill-chip active" data-value="watchlist">Из наших «Буду смотреть»</button>
+              <button type="button" class="pill-chip" data-value="popular">Популярное</button>
+              <button type="button" class="pill-chip" data-value="top250">Топ-250</button>
+              <button type="button" class="pill-chip" data-value="all">Всё сразу</button>
+            </div>
+          </div>
+
+          <!-- Filter 2: Настроение -->
+          <div>
+            <div class="text-[14px] font-bold text-white mb-2.5">Настроение</div>
+            <div class="flex flex-wrap gap-2" data-filter-group="mood">
+              <button type="button" class="pill-chip active" data-value="any">Любое</button>
+              <button type="button" class="pill-chip" data-value="light">Лёгкое</button>
+              <button type="button" class="pill-chip" data-value="tense">Напряжённое</button>
+              <button type="button" class="pill-chip" data-value="think">Подумать</button>
+            </div>
+          </div>
+
+          <!-- Filter 3: Хронометраж -->
+          <div>
+            <div class="text-[14px] font-bold text-white mb-2.5">Хронометраж</div>
+            <div class="flex flex-wrap gap-2" data-filter-group="duration">
+              <button type="button" class="pill-chip active" data-value="any">Не важно</button>
+              <button type="button" class="pill-chip" data-value="100">До 100 мин</button>
+              <button type="button" class="pill-chip" data-value="120">До 2 часов</button>
+            </div>
+          </div>
+
+          <!-- Contextual Edge-Case Notice (hidden during normal catalog selection) -->
+          <div id="deckCompositionBox" class="hidden rounded-[18px] bg-[#1A1A1C] border border-white/8 p-3.5 text-[12.5px] leading-snug text-white/85"></div>
+        </div>
+
+        <!-- Sticky Bottom CTA -->
+        <div class="absolute bottom-0 left-0 right-0 px-4 pt-3 pb-[30px] bg-gradient-to-t from-[#000000] via-[#000000] to-transparent z-30">
+          <button type="button" id="btnStartSwipe" class="btn-kp-orange w-full h-[50px] text-[16px] flex items-center justify-center gap-2 shadow-[0_10px_28px_rgba(255,85,0,0.28)]">
+            Поехали (10 фильмов)
+          </button>
+        </div>
+      </section>
+
+      <!-- =======================================================
+           SCREEN 3 — СВАЙП-КОЛОДА (FIXED 10-CARD SESSION)
+           ======================================================= -->
+      <section id="screenDeck" class="screen">
+        <div class="pt-[48px] px-4 pb-2 shrink-0">
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <button type="button" data-nav="screenSetup" class="w-8 h-8 rounded-full bg-[#202022] hover:bg-[#2C2C2E] flex items-center justify-center text-white/85 border-0 cursor-pointer transition active:scale-95" aria-label="Назад">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+
+            <div class="px-3 py-1 rounded-full bg-[#1A1A1C] text-[11.5px] font-semibold text-white/90 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-[#32A832] animate-pulse"></span>
+              <span id="partnerLiveText">Саша тоже выбирает…</span>
+            </div>
+
+            <button type="button" id="deckMatchPill" class="px-3 py-1 rounded-full bg-[#1A1A1C] text-[11.5px] font-bold text-white/80 tabular-nums border-0 cursor-pointer transition active:scale-95">
+              1 из 10
+            </button>
+          </div>
+
+          <div class="w-full h-[3px] rounded-full bg-white/15 overflow-hidden">
+            <div id="deckProgressBar" class="h-full bg-[#FF5500] rounded-full transition-all duration-300" style="width: 10%;"></div>
+          </div>
+        </div>
+
+        <!-- Card Stack -->
+        <div class="flex-1 relative px-4 pt-2 pb-2 min-h-0">
+          <div id="cardStack" class="relative w-full h-full"></div>
+        </div>
+
+        <!-- 4 Tactile Action Buttons -->
+        <div class="px-7 pt-2 pb-[30px] flex items-center justify-between shrink-0">
+          <button type="button" id="btnUndo" class="w-11 h-11 rounded-full bg-[#202022] hover:bg-[#2C2C2E] disabled:opacity-35 text-white/90 flex items-center justify-center border-0 cursor-pointer transition active:scale-90" title="Отменить (Z)" disabled>
+            <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+          </button>
+
+          <button type="button" id="btnPass" class="w-[58px] h-[58px] rounded-full bg-[#202022] hover:bg-[#2E1E1F] text-[#FF5533] flex items-center justify-center border-0 cursor-pointer shadow-lg transition active:scale-90" title="Мимо (←)">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+
+          <button type="button" id="btnInfo" class="w-11 h-11 rounded-full bg-[#202022] hover:bg-[#2C2C2E] text-white/90 flex items-center justify-center border-0 cursor-pointer transition active:scale-90" title="Подробнее (↑)">
+            <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+          </button>
+
+          <button type="button" id="btnLike" class="btn-kp-orange w-[58px] h-[58px] flex items-center justify-center shadow-[0_8px_24px_rgba(255,85,0,0.38)]" title="Хочу (→)">
+            <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- =======================================================
+           SCREEN 4A — «ЕСТЬ МЭТЧ!»
+           ======================================================= -->
+      <section id="screenMatch" class="screen" style="background: radial-gradient(280px circle at 50% 20%, rgba(212, 56, 255, 0.28), transparent 70%), radial-gradient(260px circle at 24% 34%, rgba(255, 85, 0, 0.26), transparent 70%), #000000;">
+        <button type="button" data-nav="screenHome" class="absolute top-[50px] right-4 z-30 w-9 h-9 rounded-full bg-[#202022]/85 hover:bg-[#2C2C2E] backdrop-blur-md flex items-center justify-center text-white/90 border-0 cursor-pointer transition active:scale-95" title="На главную" aria-label="На главную">
+          <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+        <div class="flex-1 flex flex-col items-center justify-between pt-[56px] pb-[30px] px-5 overflow-y-auto no-scrollbar">
+          <div class="flex flex-col items-center text-center">
+            <div class="flex items-center justify-center mb-3">
+              <div class="plus-ring w-[56px] h-[56px] -mr-2.5 z-10">
+                <div class="plus-ring-gap">
+                  <div class="plus-avatar-core"><span class="text-[24px]">🦖</span></div>
+                </div>
+              </div>
+              <div class="w-8 h-8 rounded-full flex items-center justify-center text-white shadow-lg z-20 heart-pop" style="background: linear-gradient(135deg, #FF5500, #D438FF);">
+                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+              </div>
+              <div class="plus-ring w-[56px] h-[56px] -ml-2.5 z-10">
+                <div class="plus-ring-gap">
+                  <div class="w-full h-full rounded-full bg-gradient-to-br from-[#7A42F4] to-[#D438FF] flex items-center justify-center text-[14px] font-extrabold text-white">СА</div>
+                </div>
+              </div>
+            </div>
+
+            <h2 class="text-[28px] font-extrabold text-white tracking-tight">Есть мэтч!</h2>
+            <p class="text-[13.5px] text-white/75 mt-0.5">Вы оба хотите посмотреть этот фильм</p>
+          </div>
+
+          <div id="matchMovieCard" class="w-full rounded-[20px] overflow-hidden bg-[#1A1A1C] border border-white/10 shadow-2xl my-3"></div>
+
+          <div class="w-full flex flex-col items-center gap-2.5">
+            <button type="button" id="btnMatchWatch" class="btn-kp-orange w-full h-[50px] text-[16px] flex items-center justify-center gap-[10px]">
+              <svg width="13" height="15" viewBox="0 0 13 15" fill="none" class="shrink-0" aria-hidden="true">
+                <polygon points="0,0 13,7.5 0,15" fill="#FFFFFF" />
+              </svg>
+              <span>Смотреть сейчас</span>
+            </button>
+            <button type="button" id="btnMatchKeepSwiping" class="btn-kp-white w-full h-[46px] text-[14.5px]">
+              Искать ещё
+            </button>
+            <button type="button" id="btnMatchShare" class="py-2 text-[14px] font-semibold text-white/85 hover:text-white bg-transparent border-0 cursor-pointer transition">
+              Поделиться
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- =======================================================
+           SCREEN 4B — ИТОГИ ПОДБОРКИ / «АНТИ-ТУПИК»
+           ======================================================= -->
+      <section id="screenSummary" class="screen">
+        <div class="pt-[50px] px-4 pb-3 flex items-center justify-between shrink-0">
+          <button type="button" data-nav="screenHome" class="w-9 h-9 rounded-full bg-[#202022] hover:bg-[#2C2C2E] flex items-center justify-center text-white border-0 cursor-pointer transition active:scale-95" aria-label="На главную">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <span class="text-[14px] font-bold text-[#8E8E93]">Итоги подборки</span>
+          <div class="w-9"></div>
+        </div>
+
+        <div id="summaryContent" class="flex-1 overflow-y-auto no-scrollbar px-4 pb-[34px]"></div>
+      </section>
+
+      <!-- =======================================================
+           SCREEN 5 — SIMULATED VIDEO PLAYER
+           ======================================================= -->
+      <section id="screenPlayer" class="screen bg-black">
+        <div id="playerArtBg" class="absolute inset-0 opacity-75 pointer-events-none"></div>
+        <div class="absolute inset-0 bg-gradient-to-b from-black/85 via-black/25 to-black/95 pointer-events-none"></div>
+
+        <div class="relative z-10 pt-[52px] px-4 flex items-start justify-between gap-2">
+          <button type="button" id="btnClosePlayer" class="w-9 h-9 rounded-full bg-black/60 backdrop-blur-md flex items-center justify-center text-white border-0 cursor-pointer active:scale-95 transition" aria-label="Закрыть плеер">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+          <div class="flex-1 text-center px-1">
+            <div id="playerTogetherBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold text-white mb-1.5" style="background: linear-gradient(90deg, #FF5277, #D438FF, #4E4BFF);">
+              <span>Совместный просмотр · Вы и Саша</span>
+            </div>
+            <h3 id="playerTitle" class="text-[16.5px] font-bold text-white leading-tight">Название фильма</h3>
+            <p id="playerMeta" class="text-[11.5px] text-white/65 mt-0.5">4K UHD • Русский 5.1</p>
+          </div>
+          <span class="px-2.5 h-8 rounded-full bg-black/60 backdrop-blur-md flex items-center justify-center text-white text-[10px] font-extrabold shrink-0">4K UHD</span>
+        </div>
+
+        <div class="relative z-10 flex-1 flex flex-col items-center justify-center">
+          <div class="flex items-center gap-7">
+            <button type="button" id="btnSeekBack" class="w-11 h-11 rounded-full bg-black/55 backdrop-blur-md text-[11.5px] font-bold text-white border-0 cursor-pointer active:scale-90 transition">-10с</button>
+            <button type="button" id="btnPlayerToggle" class="btn-kp-orange w-16 h-16 flex items-center justify-center shadow-[0_0_32px_rgba(255,85,0,0.48)]"></button>
+            <button type="button" id="btnSeekFwd" class="w-11 h-11 rounded-full bg-black/55 backdrop-blur-md text-[11.5px] font-bold text-white border-0 cursor-pointer active:scale-90 transition">+10с</button>
+          </div>
+          <div id="playerStatusPill" class="mt-4 px-3.5 py-1 rounded-full bg-black/60 backdrop-blur-md text-[11.5px] font-semibold text-white/85">
+            Идёт воспроизведение…
+          </div>
+        </div>
+
+        <div class="relative z-10 px-5 pb-[34px]">
+          <div class="flex items-center justify-between text-[11.5px] font-semibold text-white/75 mb-2 tabular-nums">
+            <span id="playerCurrentTime">00:14</span>
+            <span id="playerTotalTime">02:00:00</span>
+          </div>
+          <div id="playerProgressTrack" class="w-full h-1.5 bg-white/20 rounded-full overflow-hidden cursor-pointer">
+            <div id="playerProgressBar" class="h-full bg-[#FF5500] rounded-full transition-all duration-300" style="width: 4%;"></div>
+          </div>
+          <div class="flex items-center justify-between mt-4 text-[12px] font-semibold text-white/80">
+            <button type="button" id="btnPlayerAudio" class="px-3.5 py-1.5 rounded-full bg-white/10 text-white border-0 cursor-pointer">Озвучка и субтитры</button>
+            <button type="button" id="btnPlayerTV" class="px-3.5 py-1.5 rounded-full bg-white/10 text-white border-0 cursor-pointer">Смотреть на ТВ</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- =======================================================
+           MOVIE DETAIL BOTTOM SHEET (HOME & SWIPE DECK)
+           ======================================================= -->
+      <div id="sheetBackdrop" class="sheet-backdrop"></div>
+      <div id="detailSheet" class="bottom-sheet" aria-modal="true" role="dialog">
+        <div class="pt-4 px-5 pb-1 flex items-center justify-end shrink-0">
+          <button type="button" id="btnCloseSheet" class="w-8 h-8 rounded-full bg-[#2C2C2E] hover:bg-[#3A3A3D] flex items-center justify-center text-[#A0A0A4] border-0 cursor-pointer transition active:scale-95" aria-label="Закрыть">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div id="detailSheetBody" class="flex-1 overflow-y-auto no-scrollbar px-5 pb-4"></div>
+        <div id="detailSheetActions" class="px-5 pt-2 pb-[28px] bg-[#1A1A1C] shrink-0"></div>
+      </div>
+
+      <!-- Home Indicator -->
+      <div class="home-indicator"></div>
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      /* =========================================================
+         1. 18-FILM DATABASE
+         ========================================================= */
+      const MOVIES = [
+        {
+          id: 1, title: 'Грязные деньги', year: 2026, genre: 'Боевик, триллер', duration: 118,
+          rating: 7.2, isTop250: false, isPopular: true, mood: 'tense',
+          inMyList: true, inPartnerList: true, partnerLiked: true, tasteMatch: 95,
+          director: 'Гай Ричи', actors: ['Генри Кавилл', 'Джейк Джилленхол', 'Эйса Гонсалес'],
+          description: 'Один остров, два спеца — и миллиард, который нужно украсть. Азартный экшен Гая Ричи о дерзкой операции, где доверять нельзя никому.',
+          posterUrl: './posters/film-1.jpg', artKey: 'dirtymoney'
+        },
+        {
+          id: 2, title: 'Интерстеллар', year: 2014, genre: 'Фантастика, драма', duration: 169,
+          rating: 8.6, isTop250: true, isPopular: true, mood: 'think',
+          inMyList: true, inPartnerList: true, partnerLiked: true, tasteMatch: 97,
+          director: 'Кристофер Нолан', actors: ['Мэттью Макконахи', 'Энн Хэтэуэй', 'Джессика Честейн'],
+          description: 'Команда исследователей отправляется через червоточину в другую галактику, чтобы найти новый дом для человечества.',
+          posterUrl: './posters/film-2.jpg', artKey: 'interstellar'
+        },
+        {
+          id: 3, title: 'Джентльмены', year: 2019, genre: 'Криминал, комедия', duration: 113,
+          rating: 8.6, isTop250: true, isPopular: true, mood: 'light',
+          inMyList: false, inPartnerList: true, partnerLiked: true, tasteMatch: 95,
+          director: 'Гай Ричи', actors: ['Мэттью Макконахи', 'Чарли Ханнэм', 'Хью Грант'],
+          description: 'Талантливый выпускник Оксфорда решает продать свой подпольный бизнес, но на пути к сделке встают шантажисты и конкуренты.',
+          posterUrl: './posters/film-3.jpg', artKey: 'gentlemen'
+        },
+        {
+          id: 4, title: 'Паразиты', year: 2019, genre: 'Триллер, драма', duration: 132,
+          rating: 8.0, isTop250: false, isPopular: true, mood: 'think',
+          inMyList: true, inPartnerList: true, partnerLiked: true, tasteMatch: 94,
+          director: 'Пон Джун-хо', actors: ['Сон Кан-хо', 'Чхве У-щик', 'Пак Со-дам'],
+          description: 'Бедная семья Ким постепенно устраивается работать в роскошный дом богатых Паков, но у особняка оказывается своя тайна.',
+          posterUrl: './posters/film-4.jpg', artKey: 'parasite'
+        },
+        {
+          id: 5, title: 'Достать ножи', year: 2019, genre: 'Детектив, комедия', duration: 130,
+          rating: 8.1, isTop250: false, isPopular: true, mood: 'light',
+          inMyList: false, inPartnerList: true, partnerLiked: true, tasteMatch: 93,
+          director: 'Райан Джонсон', actors: ['Дэниэл Крэйг', 'Ана де Армас', 'Крис Эванс'],
+          description: 'После празднования 85-летия автора детективов его находят мёртвым. Под подозрением Бенуа Блана — вся эксцентричная семья.',
+          posterUrl: './posters/film-5.jpg', artKey: 'knives'
+        },
+        {
+          id: 6, title: 'Начало', year: 2010, genre: 'Фантастика, триллер', duration: 148,
+          rating: 8.7, isTop250: true, isPopular: true, mood: 'think',
+          inMyList: true, inPartnerList: false, partnerLiked: true, tasteMatch: 96,
+          director: 'Кристофер Нолан', actors: ['Леонардо ДиКаприо', 'Джозеф Гордон-Левитт', 'Киллиан Мерфи'],
+          description: 'Талантливый вор Кобб извлекает секреты из глубин подсознания во время сна, но теперь ему предстоит внедрить идею.',
+          posterUrl: './posters/film-6.jpg', artKey: 'inception'
+        },
+        {
+          id: 7, title: '1+1', year: 2011, genre: 'Комедия, драма', duration: 112,
+          rating: 8.8, isTop250: true, isPopular: true, mood: 'light',
+          inMyList: false, inPartnerList: false, partnerLiked: true, tasteMatch: 96,
+          director: 'Оливье Накаш, Эрик Толедано', actors: ['Франсуа Клюзе', 'Омар Си', 'Анн Ле Ни'],
+          description: 'Парализованный аристократ нанимает в помощники парня из пригорода, который возвращает ему вкус к жизни.',
+          posterUrl: './posters/film-7.jpg', artKey: 'intouchables'
+        },
+        {
+          id: 8, title: 'Остров проклятых', year: 2010, genre: 'Триллер, детектив', duration: 138,
+          rating: 8.5, isTop250: true, isPopular: true, mood: 'tense',
+          inMyList: true, inPartnerList: false, partnerLiked: true, tasteMatch: 94,
+          director: 'Мартин Скорсезе', actors: ['Леонардо ДиКаприо', 'Марк Руффало', 'Бен Кингсли'],
+          description: 'Два судебных пристава прибывают на отдалённый остров для расследования загадочного исчезновения пациентки клиники.',
+          posterUrl: './posters/film-8.jpg', artKey: 'shutter'
+        },
+        {
+          id: 9, title: 'Бегущий по лезвию 2049', year: 2017, genre: 'Фантастика', duration: 164,
+          rating: 7.8, isTop250: false, isPopular: true, mood: 'think',
+          inMyList: false, inPartnerList: true, partnerLiked: false, tasteMatch: 91,
+          director: 'Дени Вильнёв', actors: ['Райан Гослинг', 'Харрисон Форд', 'Ана де Армас'],
+          description: 'Офицер полиции Кей раскрывает давнюю тайну и отправляется на поиски пропавшего тридцать лет назад Рика Декарда.',
+          posterUrl: './posters/film-9.jpg', artKey: 'bladerunner'
+        },
+        {
+          id: 10, title: 'Ла-Ла Ленд', year: 2016, genre: 'Мюзикл, мелодрама', duration: 128,
+          rating: 7.9, isTop250: false, isPopular: true, mood: 'light',
+          inMyList: false, inPartnerList: true, partnerLiked: false, tasteMatch: 90,
+          director: 'Дэмьен Шазелл', actors: ['Райан Гослинг', 'Эмма Стоун', 'Джон Ледженд'],
+          description: 'История любви старлетки Мии и джазового музыканта Себастьяна в Лос-Анджелесе — городе грёз и компромиссов.',
+          posterUrl: './posters/film-10.jpg', artKey: 'lalaland'
+        },
+        {
+          id: 11, title: 'Дюна: Часть вторая', year: 2024, genre: 'Фантастика', duration: 166,
+          rating: 8.2, isTop250: false, isPopular: true, mood: 'tense',
+          inMyList: true, inPartnerList: true, partnerLiked: true, tasteMatch: 95,
+          director: 'Дени Вильнёв', actors: ['Тимоти Шаламе', 'Зендея', 'Ребекка Фергюсон'],
+          description: 'Пол Атрейдес объединяется с фрименами, чтобы отомстить заговорщикам и предотвратить страшное будущее.',
+          posterUrl: './posters/film-11.jpg', artKey: 'dune'
+        },
+        {
+          id: 12, title: 'Гнев человеческий', year: 2021, genre: 'Боевик, триллер', duration: 119,
+          rating: 7.6, isTop250: false, isPopular: true, mood: 'tense',
+          inMyList: false, inPartnerList: false, partnerLiked: false, tasteMatch: 89,
+          director: 'Гай Ричи', actors: ['Джейсон Стэйтем', 'Холт Маккэллани', 'Джош Хартнетт'],
+          description: 'Загадочный и хладнокровный Эйч устраивается в инкассаторскую компанию, чтобы выйти на след банды грабителей.',
+          posterUrl: './posters/film-12.jpg', artKey: 'wrath'
+        },
+        {
+          id: 13, title: 'Оппенгеймер', year: 2023, genre: 'Биография, драма', duration: 180,
+          rating: 8.1, isTop250: false, isPopular: true, mood: 'think',
+          inMyList: true, inPartnerList: false, partnerLiked: true, tasteMatch: 92,
+          director: 'Кристофер Нолан', actors: ['Киллиан Мерфи', 'Эмили Блант', 'Роберт Дауни мл.'],
+          description: 'История американского физика Роберта Оппенгеймера, стоявшего во главе первых разработок ядерного оружия.',
+          posterUrl: './posters/film-13.jpg', artKey: 'oppenheimer'
+        },
+        {
+          id: 14, title: 'Всё везде и сразу', year: 2022, genre: 'Фантастика, комедия', duration: 139,
+          rating: 7.3, isTop250: false, isPopular: true, mood: 'light',
+          inMyList: false, inPartnerList: false, partnerLiked: true, tasteMatch: 88,
+          director: 'Дэн Кван, Дэниэл Шайнерт', actors: ['Мишель Йео', 'Ке Хюи Куан', 'Джейми Ли Кёртис'],
+          description: 'Владелица прачечной Эвелин узнаёт, что может перемещаться по параллельным вселенным, чтобы спасти мир и семью.',
+          posterUrl: './posters/film-14.jpg', artKey: 'eeaao'
+        },
+        {
+          id: 15, title: 'Платформа', year: 2019, genre: 'Фантастика, триллер', duration: 94,
+          rating: 7.1, isTop250: false, isPopular: true, mood: 'think',
+          inMyList: false, inPartnerList: false, partnerLiked: false, tasteMatch: 86,
+          director: 'Гальдер Гастелу-Уррутия', actors: ['Иван Массаге', 'Сорион Эгилеор', 'Антония Сан Хуан'],
+          description: 'В многоэтажной тюрьме еда спускается на общей платформе сверху вниз: верхние уровни пируют, а нижним достаются объедки.',
+          posterUrl: './posters/film-15.jpg', artKey: 'platform'
+        },
+        {
+          id: 16, title: 'Быстрее пули', year: 2022, genre: 'Боевик, комедия', duration: 126,
+          rating: 7.7, isTop250: false, isPopular: true, mood: 'light',
+          inMyList: false, inPartnerList: true, partnerLiked: true, tasteMatch: 91,
+          director: 'Дэвид Литч', actors: ['Брэд Питт', 'Джои Кинг', 'Аарон Тейлор-Джонсон'],
+          description: 'Пятеро наёмников оказываются в одном скоростном поезде в Японии и выясняют, что их миссии связаны между собой.',
+          posterUrl: './posters/film-16.jpg', artKey: 'bullet'
+        },
+        {
+          id: 17, title: 'Красное уведомление', year: 2021, genre: 'Боевик, комедия', duration: 118,
+          rating: 6.5, isTop250: false, isPopular: true, mood: 'light',
+          inMyList: false, inPartnerList: false, partnerLiked: false, tasteMatch: 83,
+          director: 'Роусон Маршалл Тёрбер', actors: ['Дуэйн Джонсон', 'Райан Рейнольдс', 'Галь Гадот'],
+          description: 'Агент ФБР вынужден объединиться со знаменитым похитителем произведений искусства, чтобы поймать ещё более хитрую воровку.',
+          posterUrl: './posters/film-17.jpg', artKey: 'rednotice'
+        },
+        {
+          id: 18, title: 'Министерство неджентльменских дел', year: 2024, genre: 'Боевик, военный', duration: 120,
+          rating: 6.9, isTop250: false, isPopular: true, mood: 'tense',
+          inMyList: true, inPartnerList: false, partnerLiked: false, tasteMatch: 87,
+          director: 'Гай Ричи', actors: ['Генри Кавилл', 'Алан Ричсон', 'Эйса Гонсалес'],
+          description: 'Секретный отряд отчаянных авантюристов отправляется в дерзкую миссию против вражеских подлодок в Атлантике.',
+          posterUrl: './posters/film-18.jpg', artKey: 'ministry'
+        },
+        {
+          id: 19, title: 'Тихое место', year: 2018, genre: 'Триллер, фантастика', duration: 90,
+          rating: 7.0, isTop250: false, isPopular: true, mood: 'tense',
+          inMyList: true, inPartnerList: true, partnerLiked: true, tasteMatch: 93,
+          director: 'Джон Красински', actors: ['Эмили Блант', 'Джон Красински', 'Миллисент Симмондс'],
+          description: 'Семья выживает в мире, где любой громкий звук мгновенно привлекает смертельно опасных существ.',
+          posterUrl: './posters/film-19.jpg', artKey: 'quietplace'
+        },
+        {
+          id: 20, title: 'Никто', year: 2021, genre: 'Боевик, триллер', duration: 92,
+          rating: 7.4, isTop250: false, isPopular: true, mood: 'tense',
+          inMyList: false, inPartnerList: true, partnerLiked: true, tasteMatch: 91,
+          director: 'Илья Найшуллер', actors: ['Боб Оденкёрк', 'Алексей Серебряков', 'Кристофер Ллойд'],
+          description: 'Неприметный семьянин оказывается бывшим спецагентом, когда в его дом вламываются грабители.',
+          posterUrl: './posters/film-20.jpg', artKey: 'nobody'
+        },
+        {
+          id: 21, title: 'Исходный код', year: 2011, genre: 'Фантастика, триллер', duration: 93,
+          rating: 7.8, isTop250: false, isPopular: true, mood: 'tense',
+          inMyList: true, inPartnerList: false, partnerLiked: true, tasteMatch: 92,
+          director: 'Дункан Джонс', actors: ['Джейк Джилленхол', 'Мишель Монахэн', 'Вера Фармига'],
+          description: 'Солдат снова и снова переживает последние восемь минут жизни пассажира поезда, чтобы предотвратить взрыв.',
+          posterUrl: './posters/film-21.jpg', artKey: 'sourcecode'
+        },
+        {
+          id: 22, title: 'Бешеные псы', year: 1992, genre: 'Криминал, триллер', duration: 99,
+          rating: 8.1, isTop250: true, isPopular: true, mood: 'tense',
+          inMyList: true, inPartnerList: false, partnerLiked: true, tasteMatch: 94,
+          director: 'Квентин Тарантино', actors: ['Харви Кейтель', 'Тим Рот', 'Майкл Мэдсен'],
+          description: 'После провального ограбления уцелевшие грабители собираются на складе и понимают, что среди них есть предатель.',
+          posterUrl: './posters/film-22.jpg', artKey: 'reservoir'
+        },
+        {
+          id: 23, title: 'Отель «Гранд Будапешт»', year: 2014, genre: 'Комедия, приключения', duration: 99,
+          rating: 7.9, isTop250: true, isPopular: true, mood: 'light',
+          inMyList: true, inPartnerList: true, partnerLiked: true, tasteMatch: 96,
+          director: 'Уэс Андерсон', actors: ['Рэйф Файнс', 'Тони Револори', 'Сирша Ронан'],
+          description: 'Эксцентричный консьерж легендарного европейского отеля и его юный друг оказываются втянуты в охоту за бесценной картиной.',
+          posterUrl: './posters/film-23.jpg', artKey: 'budapest'
+        },
+        {
+          id: 24, title: 'Клаус', year: 2019, genre: 'Мультфильм, комедия', duration: 96,
+          rating: 8.7, isTop250: true, isPopular: true, mood: 'light',
+          inMyList: false, inPartnerList: true, partnerLiked: true, tasteMatch: 95,
+          director: 'Серхио Паблос', actors: ['Джейсон Шварцман', 'Дж.К. Симмонс', 'Рашида Джонс'],
+          description: 'Избалованного почтальона отправляют в мрачный северный город, где дружба с таинственным плотником меняет жизнь всех вокруг.',
+          posterUrl: './posters/film-24.jpg', artKey: 'klaus'
+        },
+        {
+          id: 25, title: 'Душа', year: 2020, genre: 'Мультфильм, драма', duration: 100,
+          rating: 8.4, isTop250: true, isPopular: true, mood: 'think',
+          inMyList: true, inPartnerList: true, partnerLiked: true, tasteMatch: 96,
+          director: 'Пит Доктер', actors: ['Джейми Фокс', 'Тина Фей', 'Грэм Нортон'],
+          description: 'Школьный учитель музыки мечтает выступать на большой сцене, но неожиданно попадает в мир, где зарождаются человеческие души.',
+          posterUrl: './posters/film-25.jpg', artKey: 'soul'
+        },
+        {
+          id: 26, title: '12 разгневанных мужчин', year: 1956, genre: 'Драма, детектив', duration: 96,
+          rating: 8.5, isTop250: true, isPopular: false, mood: 'think',
+          inMyList: true, inPartnerList: false, partnerLiked: true, tasteMatch: 94,
+          director: 'Сидни Люмет', actors: ['Генри Фонда', 'Ли Дж. Кобб', 'Мартин Болсам'],
+          description: 'Двенадцать присяжных решают судьбу подростка, обвиняемого в убийстве. Лишь один из них решается усомниться в очевидном приговоре.',
+          posterUrl: './posters/film-26.jpg', artKey: 'angrymen'
+        }
+      ];
+
+      /* =========================================================
+         2. EXACT RATING BADGES (44×22 / 48×24 / 60×30)
+         ========================================================= */
+      const LAUREL_PATHS = `
+        <path d="M7.6 20.6C5.1 17.8 4.4 13.6 5.2 9.1C5.6 6.8 6.4 4.8 7.3 3.2" fill="none" stroke="#000000" stroke-width="1.05" stroke-linecap="round"/>
+        <path d="M7.5 1.1C8.8 2.4 8.7 4.4 7.0 5.6C5.7 4.2 5.9 2.3 7.5 1.1Z" fill="#000000"/>
+        <path d="M1.4 6.2C3.3 6.2 4.8 7.5 5.1 9.4C3.1 9.5 1.7 8.1 1.4 6.2Z" fill="#000000"/>
+        <path d="M10.0 6.5C8.1 6.5 6.6 7.8 6.3 9.7C8.3 9.7 9.7 8.4 10.0 6.5Z" fill="#000000"/>
+        <path d="M1.5 11.1C3.4 11.1 4.9 12.3 5.2 14.1C3.2 14.2 1.8 12.9 1.5 11.1Z" fill="#000000"/>
+        <path d="M9.7 11.3C7.9 11.3 6.5 12.6 6.2 14.3C8.1 14.3 9.4 13.1 9.7 11.3Z" fill="#000000"/>
+        <path d="M2.6 15.6C4.3 15.6 5.6 16.7 5.9 18.2C4.1 18.3 2.9 17.2 2.6 15.6Z" fill="#000000"/>
+        <path d="M9.5 15.5C7.9 15.6 6.7 16.7 6.5 18.2C8.1 18.1 9.3 17.0 9.5 15.5Z" fill="#000000"/>
+      `;
+      const LAUREL_L = `<svg class="kp-laurel" viewBox="0 0 12 22" fill="none" aria-hidden="true">${LAUREL_PATHS}</svg>`;
+      const LAUREL_R = `<svg class="kp-laurel kp-laurel-right" viewBox="0 0 12 22" fill="none" aria-hidden="true">${LAUREL_PATHS}</svg>`;
+
+      function getRatingBadgeHTML(movie, size = 'sm') {
+        const val = movie.rating.toFixed(1);
+        const sClass = size === 'lg' ? 'kp-rate-lg' : (size === 'md' ? 'kp-rate-md' : 'kp-rate-sm');
+        if (movie.isTop250) {
+          return `<span class="kp-rate kp-rate-gold ${sClass}">${LAUREL_L}<span>${val}</span>${LAUREL_R}</span>`;
+        }
+        if (movie.rating >= 7.0) {
+          return `<span class="kp-rate kp-rate-green ${sClass}">${val}</span>`;
+        }
+        return `<span class="kp-rate kp-rate-gray ${sClass}">${val}</span>`;
+      }
+
+      /* =========================================================
+         3. CINEMATIC SVG POSTERS + OPTIONAL posterUrl OVERLAY
+         ========================================================= */
+      function getMovieArtHTML(movie) {
+        const palettes = {
+          dirtymoney: ['#1E6B7B', '#4B8E8A', '#0D1415', '#FCE078'],
+          interstellar: ['#060913', '#1E2A4A', '#030408', '#FFE1A8'],
+          gentlemen: ['#1A2B22', '#354F3D', '#0D120F', '#DEC06A'],
+          parasite: ['#2F4F3E', '#1A2420', '#0F1214', '#E8E1C5'],
+          knives: ['#4A2116', '#9C6226', '#140B09', '#F0C26B'],
+          inception: ['#0B182A', '#1E3A58', '#080F18', '#D5E4F0'],
+          intouchables: ['#1E2B48', '#9A5C48', '#1F1612', '#FFD98E'],
+          shutter: ['#15232E', '#3A4F5C', '#0A0F14', '#A8C5D4'],
+          bladerunner: ['#381408', '#D9531E', '#120B0D', '#F29435'],
+          lalaland: ['#141142', '#5A258C', '#180F26', '#FFE694'],
+          dune: ['#2B1206', '#C45114', '#1A0B05', '#FFE6A8'],
+          wrath: ['#1C1E24', '#4B3A2A', '#0A0B0E', '#E09A48'],
+          oppenheimer: ['#2B0E06', '#C84312', '#0D0706', '#FFCC66'],
+          eeaao: ['#24113B', '#B82E6F', '#0F091A', '#7CE8FF'],
+          platform: ['#1F2428', '#465056', '#0D1012', '#D8E2E6'],
+          bullet: ['#141138', '#C42878', '#0B0A18', '#4DF0FF'],
+          rednotice: ['#3A0B12', '#9E1B24', '#120608', '#F5D06B'],
+          ministry: ['#182832', '#476873', '#0B1114', '#E8B858'],
+          quietplace: ['#0B141A', '#263B47', '#060A0D', '#E6B86A'],
+          nobody: ['#26140F', '#8F331E', '#0E0908', '#FFAA44'],
+          sourcecode: ['#0D1B2E', '#2A557D', '#070E18', '#7AD4FF'],
+          reservoir: ['#2E0D0D', '#7D1919', '#0E0606', '#F0D57A'],
+          budapest: ['#5E2144', '#C45B84', '#260E1C', '#F7D27A'],
+          klaus: ['#0E223A', '#2C5C7F', '#09111C', '#FFBE6B'],
+          soul: ['#14284A', '#3B66A8', '#0A1224', '#8AE8FF'],
+          angrymen: ['#242424', '#525252', '#0D0D0D', '#E0D6C3']
+        };
+        const [c1, c2, c3, acc] = palettes[movie.artKey] || palettes.dune;
+        const gid = `g_${movie.id}_${Math.random().toString(36).slice(2, 6)}`;
+
+        const imgOverlay = movie.posterUrl
+          ? `<img src="${movie.posterUrl}" alt="" class="absolute inset-0 w-full h-full object-cover opacity-0 transition-opacity duration-300 pointer-events-none" onload="this.style.opacity='1'" onerror="this.remove()" />`
+          : '';
+
+        return `
+          <div class="relative w-full h-full overflow-hidden pointer-events-none">
+            <svg viewBox="0 0 340 480" preserveAspectRatio="xMidYMid slice" class="w-full h-full block">
+              <defs>
+                <linearGradient id="${gid}" x1="0" y1="0" x2="0.3" y2="1">
+                  <stop offset="0%" stop-color="${c1}"/>
+                  <stop offset="50%" stop-color="${c2}"/>
+                  <stop offset="100%" stop-color="${c3}"/>
+                </linearGradient>
+              </defs>
+              <rect width="340" height="480" fill="url(#${gid})"/>
+              <circle cx="170" cy="175" r="96" fill="${acc}" opacity="0.20"/>
+              <circle cx="170" cy="175" r="46" fill="${acc}" opacity="0.28"/>
+              <path d="M-20 330 Q95 275 185 315 T360 295 L360 480 L-20 480 Z" fill="${c3}" opacity="0.88"/>
+            </svg>
+            ${imgOverlay}
+          </div>
+        `;
+      }
+
+      /* =========================================================
+         4. STATE
+         ========================================================= */
+      const state = {
+        currentScreen: 'screenHome',
+        prevScreenBeforePlayer: 'screenHome',
+        partnerReady: true,
+        emptyWatchlistMode: false,
+        heroBookmarked: false,
+        heroHidden: false,
+        filters: {
+          source: 'watchlist', // watchlist | popular | top250 | all
+          mood: 'any',         // any | light | tense | think
+          duration: 'any'      // any | 100 | 120
+        },
+        deck: [],
+        currentIndex: 0,
+        history: [],
+        likesCount: 0,
+        matches: [],
+        activeMatchMovie: null,
+        sheetMovie: null,
+        sheetContext: 'home', // 'home' | 'deck'
+        playerMovie: null,
+        playerPlaying: true,
+        playerSeconds: 14,
+        playerInterval: null,
+        toastTimer: null,
+        swipeLock: false
+      };
+
+      /* =========================================================
+         5. 3-STEP CASCADE ALGORITHM (ALWAYS 10 FILMS)
+         ========================================================= */
+      function matchesMoodAndDur(movie) {
+        const { mood, duration } = state.filters;
+        const okMood = mood === 'any' || movie.mood === mood;
+        const okDur = duration === 'any' || (duration === '100' ? movie.duration <= 100 : movie.duration <= 120);
+        return okMood && okDur;
+      }
+
+      function buildCascadingDeck() {
+        const { source, mood, duration } = state.filters;
+        const used = new Set();
+        const result = [];
+
+        const pushMovie = (m, badgeText) => {
+          if (used.has(m.id) || result.length >= 10) return;
+          used.add(m.id);
+          result.push({ ...m, dynamicBadge: badgeText });
+        };
+
+        const matchesMood = (m) => mood === 'any' || m.mood === mood;
+        const matchesDur = (m) => duration === 'any' || (duration === '100' ? m.duration <= 100 : m.duration <= 120);
+        const durTarget = duration === '100' ? 100 : (duration === '120' ? 120 : 120);
+
+        const sortRel = (arr) => [...arr].sort((a, b) => {
+          const score = (m) => {
+            let s = m.tasteMatch / 10;
+            if (matchesMood(m) && matchesDur(m)) s += 40;
+            else if (matchesMood(m)) s += 20 - Math.max(0, m.duration - durTarget) * 0.12;
+            else if (matchesDur(m)) s += 12;
+            return s;
+          };
+          return score(b) - score(a);
+        });
+
+        let compositionHTML = '';
+
+        if (source === 'watchlist') {
+          if (state.emptyWatchlistMode) {
+            sortRel(MOVIES).forEach(m =>
+              pushMovie(m, m.isTop250 ? 'Топ-250 · по вашим оценкам' : `${m.tasteMatch}% совпадение вкусов`)
+            );
+            compositionHTML = `
+              <div class="flex items-start gap-2.5">
+                <span class="w-2 h-2 rounded-full bg-[#FF5500] mt-1.5 shrink-0"></span>
+                <div>
+                  <div class="font-bold text-white mb-0.5">У вас обоих пока пуст список «Буду смотреть»</div>
+                  <div class="text-[#8E8E93]">Подобрали 10 фильмов по вашим оценкам и Топ-250.</div>
+                </div>
+              </div>`;
+          } else {
+            // Step 1: In BOTH watchlists matching filters
+            sortRel(MOVIES.filter(m => m.inMyList && m.inPartnerList && matchesMoodAndDur(m)))
+              .forEach(m => pushMovie(m, 'Общее в «Буду смотреть»'));
+
+            // Step 2: In either user's watchlist matching filters
+            sortRel(MOVIES.filter(m => (m.inMyList || m.inPartnerList) && !used.has(m.id) && matchesMoodAndDur(m)))
+              .forEach(m => pushMovie(m, m.inPartnerList ? 'В «Буду смотреть» у Саши' : 'В вашем «Буду смотреть»'));
+
+            const exactWatchlistCount = result.length;
+
+            // Step 3: Soft backfill to 10 (first remaining matching mood/dur, then closest by taste)
+            if (result.length < 10) {
+              sortRel(MOVIES.filter(m => !used.has(m.id) && matchesMoodAndDur(m)))
+                .forEach(m => pushMovie(m, `${m.tasteMatch}% совпадение вкусов`));
+            }
+            if (result.length < 10) {
+              sortRel(MOVIES.filter(m => !used.has(m.id)))
+                .forEach(m => pushMovie(m, `${m.tasteMatch}% совпадение вкусов`));
+            }
+
+            if (exactWatchlistCount < 10) {
+              compositionHTML = `
+                <div class="flex items-start gap-2.5">
+                  <span class="w-2 h-2 rounded-full bg-[#FFB800] mt-1.5 shrink-0"></span>
+                  <div class="text-[#8E8E93]">
+                    В ваших «Буду смотреть» немного фильмов под этот фильтр — дополним подборку близкими по вкусу.
+                  </div>
+                </div>`;
+            }
+          }
+        } else {
+          const pool = MOVIES.filter(m => {
+            if (source === 'top250') return m.isTop250;
+            if (source === 'popular') return m.isPopular;
+            return true;
+          });
+
+          const getEcoBadge = (m) => {
+            if (!state.emptyWatchlistMode && m.inMyList && m.inPartnerList) return 'Общее в «Буду смотреть»';
+            if (!state.emptyWatchlistMode && m.inPartnerList) return 'В «Буду смотреть» у Саши';
+            if (m.isTop250) return `Топ-250 · ${m.tasteMatch}% по вкусу`;
+            return `${m.tasteMatch}% совпадение вкусов`;
+          };
+
+          // Exact pool + mood + duration matches first
+          sortRel(pool.filter(matchesMoodAndDur)).forEach(m => pushMovie(m, getEcoBadge(m)));
+
+          // Next: same mood & duration across full catalog
+          if (result.length < 10) {
+            sortRel(MOVIES.filter(m => !used.has(m.id) && matchesMoodAndDur(m)))
+              .forEach(m => pushMovie(m, getEcoBadge(m)));
+          }
+
+          // Finally: closest by mood/duration & taste to always guarantee 10 cards
+          if (result.length < 10) {
+            sortRel(pool.filter(m => !used.has(m.id)))
+              .forEach(m => pushMovie(m, getEcoBadge(m)));
+          }
+          if (result.length < 10) {
+            sortRel(MOVIES.filter(m => !used.has(m.id)))
+              .forEach(m => pushMovie(m, getEcoBadge(m)));
+          }
+        }
+
+        return { deck: result, compositionHTML };
+      }
+
+      /* =========================================================
+         6. NAVIGATION, TOAST & CLIPBOARD
+         ========================================================= */
+      function navigateTo(screenId) {
+        closeDetailSheet();
+        if (state.currentScreen === 'screenPlayer' && screenId !== 'screenPlayer') {
+          stopPlayerTimer();
+        }
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        const target = document.getElementById(screenId);
+        if (target) target.classList.add('active');
+        state.currentScreen = screenId;
+      }
+
+      function showToast(text, color = '#FF5500') {
+        const toast = document.getElementById('kpToast');
+        document.getElementById('kpToastText').textContent = text;
+        document.getElementById('kpToastDot').style.background = color;
+        toast.classList.add('show');
+        clearTimeout(state.toastTimer);
+        state.toastTimer = setTimeout(() => toast.classList.remove('show'), 2300);
+      }
+
+      function copyToClipboard(text, msg) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        } catch (_) {}
+        showToast(msg, '#32A832');
+      }
+
+      /* =========================================================
+         7. RENDER SCREEN 1 (HOME)
+         ========================================================= */
+      function renderHomeScreen() {
+        document.getElementById('homeHeroArt').innerHTML = getMovieArtHTML(MOVIES[0]);
+
+        const interests = [MOVIES[1], MOVIES[2], MOVIES[5], MOVIES[3]];
+        document.getElementById('homeInterestsCarousel').innerHTML = interests.map(m => `
+          <div class="relative z-[1] w-[120px] shrink-0 cursor-pointer group" data-poster-id="${m.id}">
+            <div class="relative w-[120px] h-[180px] rounded-[2px] overflow-hidden bg-[#1A1A1C] mb-2 group-active:scale-[0.97] transition">
+              ${getMovieArtHTML(m)}
+              <div class="absolute top-[6px] left-[6px] z-[2]">${getRatingBadgeHTML(m, 'sm')}</div>
+            </div>
+            <div class="text-[13px] font-medium text-white leading-[1.28] line-clamp-2">${m.title}</div>
+          </div>
+        `).join('');
+
+        const watchlist = [MOVIES[4], MOVIES[7], MOVIES[16], MOVIES[17]];
+        document.getElementById('homeWatchlistCarousel').innerHTML = watchlist.map(m => `
+          <div class="relative z-[1] w-[120px] shrink-0 cursor-pointer group" data-poster-id="${m.id}">
+            <div class="relative w-[120px] h-[180px] rounded-[2px] overflow-hidden bg-[#1A1A1C] mb-2 group-active:scale-[0.97] transition">
+              ${getMovieArtHTML(m)}
+              <div class="absolute top-[6px] left-[6px] z-[2]">${getRatingBadgeHTML(m, 'sm')}</div>
+            </div>
+            <div class="text-[13px] font-medium text-white leading-[1.28] line-clamp-2">${m.title}</div>
+          </div>
+        `).join('');
+      }
+
+      /* =========================================================
+         8. SCREEN 2 (ROOM SETUP)
+         ========================================================= */
+      function syncFilterChipsUI() {
+        document.querySelectorAll('[data-filter-group]').forEach(group => {
+          const key = group.dataset.filterGroup;
+          const val = state.filters[key];
+          group.querySelectorAll('.pill-chip').forEach(chip => {
+            chip.classList.toggle('active', chip.dataset.value === val);
+          });
+        });
+      }
+
+      function updateSetupUI() {
+        const { deck, compositionHTML } = buildCascadingDeck();
+        state.deck = deck;
+        const box = document.getElementById('deckCompositionBox');
+        if (compositionHTML) {
+          box.innerHTML = compositionHTML;
+          box.classList.remove('hidden');
+        } else {
+          box.innerHTML = '';
+          box.classList.add('hidden');
+        }
+
+        const btn = document.getElementById('btnStartSwipe');
+        if (state.partnerReady) {
+          btn.textContent = 'Поехали (10 фильмов)';
+          btn.style.opacity = '1';
+        } else {
+          btn.textContent = 'Ждём Сашу…';
+          btn.style.opacity = '0.55';
+        }
+      }
+
+      function updatePartnerUI() {
+        const toggle = document.getElementById('partnerToggle');
+        const label = document.getElementById('partnerSwitchLabel');
+        const status = document.getElementById('partnerStatusText');
+        const ring = document.getElementById('partnerAvatarRing');
+        const simBtn = document.getElementById('btnSimulatePartnerJoin');
+
+        toggle.classList.toggle('on', state.partnerReady);
+        toggle.setAttribute('aria-checked', String(state.partnerReady));
+
+        if (state.partnerReady) {
+          label.textContent = 'Саша уже в комнате ✓';
+          status.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#32A832] shrink-0"></span>В комнате ✓`;
+          status.className = 'text-[11px] font-semibold text-[#32A832] flex items-center gap-1 mt-0.5 truncate';
+          ring.style.opacity = '1';
+          simBtn.classList.add('hidden');
+        } else {
+          label.textContent = 'Ожидание приглашения';
+          status.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#FFB800] animate-pulse shrink-0"></span>Ожидание…`;
+          status.className = 'text-[11px] font-semibold text-[#FFB800] flex items-center gap-1 mt-0.5 truncate';
+          ring.style.opacity = '0.45';
+          simBtn.classList.remove('hidden');
+        }
+        updateSetupUI();
+      }
+
+      /* =========================================================
+         9. SCREEN 3 (SWIPE DECK & DRAG PHYSICS)
+         ========================================================= */
+      function startSwipeSession() {
+        if (!state.partnerReady) {
+          showToast('Симулируйте вход Саши или включите переключатель');
+          return;
+        }
+        const { deck } = buildCascadingDeck();
+        state.deck = deck;
+        state.currentIndex = 0;
+        state.history = [];
+        state.likesCount = 0;
+        state.matches = [];
+        state.swipeLock = false;
+
+        navigateTo('screenDeck');
+        renderDeck();
+      }
+
+      function renderDeckHeader() {
+        const total = state.deck.length;
+        const shown = Math.min(state.currentIndex + 1, total);
+        document.getElementById('deckProgressBar').style.width = `${(shown / total) * 100}%`;
+
+        const partnerCount = Math.min(total, state.currentIndex + 2);
+        document.getElementById('partnerLiveText').textContent =
+          state.currentIndex === 0 ? 'Саша тоже выбирает…' : `Саша оценила ${partnerCount}/${total}`;
+
+        const pill = document.getElementById('deckMatchPill');
+        if (state.matches.length > 0) {
+          pill.style.background = 'linear-gradient(90deg, #FF5500, #D438FF)';
+          pill.textContent = `♥ ${state.matches.length} · ${shown}/${total}`;
+        } else {
+          pill.style.background = '#1A1A1C';
+          pill.textContent = `${shown} из ${total}`;
+        }
+        document.getElementById('btnUndo').disabled = state.history.length === 0;
+      }
+
+      function createSwipeCardEl(movie, isTop) {
+        const card = document.createElement('div');
+        card.className = 'swipe-card';
+
+        if (!isTop) {
+          card.style.transform = 'scale(0.94) translateY(14px)';
+          card.style.opacity = '0.5';
+          card.style.pointerEvents = 'none';
+          card.style.zIndex = '1';
+        } else {
+          card.style.zIndex = '2';
+        }
+
+        card.innerHTML = `
+          <div class="absolute inset-0 pointer-events-none">${getMovieArtHTML(movie)}</div>
+          <div class="absolute inset-0 bg-gradient-to-t from-[#000000] via-[#000000]/42 to-black/25 pointer-events-none"></div>
+
+          <div class="stamp stamp-like">ХОЧУ</div>
+          <div class="stamp stamp-pass">МИМО</div>
+
+          <div class="absolute top-3.5 left-3.5 right-3.5 flex items-start justify-between gap-2 z-10 pointer-events-none">
+            ${getRatingBadgeHTML(movie, 'lg')}
+            <div class="kp-glass-pill px-3 py-1 text-[11px] font-semibold text-white max-w-[66%] truncate">
+              ${movie.dynamicBadge}
+            </div>
+          </div>
+
+          <div class="absolute bottom-0 left-0 right-0 p-4 pt-14 z-10 pointer-events-none">
+            <div class="text-[11.5px] font-bold uppercase tracking-wider text-[#FF7A00] mb-1">${movie.genre}</div>
+            <h3 class="text-[24px] leading-[1.1] font-extrabold text-white">${movie.title}</h3>
+            <div class="flex items-center gap-2 text-[12.5px] font-medium text-white/75 mt-1.5 tabular-nums">
+              <span>${movie.year}</span>
+              <span class="text-white/35">•</span>
+              <span>${movie.duration} мин</span>
+              <span class="text-white/35">•</span>
+              <span class="truncate">${movie.director}</span>
+            </div>
+            <p class="text-[12.5px] text-white/70 line-clamp-1 mt-2">${movie.description}</p>
+          </div>
+        `;
+
+        if (isTop) attachDragPhysics(card, movie);
+        return card;
+      }
+
+      function renderDeck() {
+        if (state.currentIndex >= state.deck.length) {
+          showSummaryScreen(false);
+          return;
+        }
+        renderDeckHeader();
+        const stack = document.getElementById('cardStack');
+        stack.innerHTML = '';
+
+        const nextMovie = state.deck[state.currentIndex + 1];
+        const currentMovie = state.deck[state.currentIndex];
+
+        if (nextMovie) {
+          const nextCard = createSwipeCardEl(nextMovie, false);
+          nextCard.id = 'nextSwipeCard';
+          stack.appendChild(nextCard);
+        }
+
+        const topCard = createSwipeCardEl(currentMovie, true);
+        topCard.id = 'topSwipeCard';
+        stack.appendChild(topCard);
+      }
+
+      function attachDragPhysics(card, movie) {
+        let dragging = false;
+        let startX = 0, startY = 0, dx = 0, dy = 0;
+
+        const likeStamp = card.querySelector('.stamp-like');
+        const passStamp = card.querySelector('.stamp-pass');
+
+        card.addEventListener('pointerdown', (e) => {
+          if (e.button !== undefined && e.button !== 0) return;
+          dragging = true;
+          startX = e.clientX;
+          startY = e.clientY;
+          dx = 0; dy = 0;
+          card.classList.remove('spring-back', 'fly-out');
+          card.setPointerCapture(e.pointerId);
+        });
+
+        card.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          dx = e.clientX - startX;
+          dy = (e.clientY - startY) * 0.24;
+          card.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${dx * 0.048}deg)`;
+
+          const progress = Math.min(Math.abs(dx) / 90, 1);
+          likeStamp.style.opacity = dx > 10 ? progress : 0;
+          passStamp.style.opacity = dx < -10 ? progress : 0;
+
+          const nextCard = document.getElementById('nextSwipeCard');
+          if (nextCard) {
+            nextCard.style.transform = `scale(${0.94 + progress * 0.06}) translateY(${14 - progress * 14}px)`;
+            nextCard.style.opacity = 0.5 + progress * 0.5;
+          }
+        });
+
+        const endDrag = (e) => {
+          if (!dragging) return;
+          dragging = false;
+          try { card.releasePointerCapture(e.pointerId); } catch (_) {}
+
+          if (Math.hypot(dx, dy) < 8) {
+            card.classList.add('spring-back');
+            card.style.transform = 'translate3d(0,0,0) rotate(0deg)';
+            openDetailSheet(movie, 'deck');
+            return;
+          }
+
+          if (dx > 90) commitSwipe('like');
+          else if (dx < -90) commitSwipe('pass');
+          else {
+            card.classList.add('spring-back');
+            card.style.transform = 'translate3d(0,0,0) rotate(0deg)';
+            likeStamp.style.opacity = 0;
+            passStamp.style.opacity = 0;
+            const nextCard = document.getElementById('nextSwipeCard');
+            if (nextCard) {
+              nextCard.style.transition = 'transform 0.3s ease, opacity 0.25s ease';
+              nextCard.style.transform = 'scale(0.94) translateY(14px)';
+              nextCard.style.opacity = '0.5';
+              setTimeout(() => { if (nextCard) nextCard.style.transition = ''; }, 320);
+            }
+          }
+        };
+
+        card.addEventListener('pointerup', endDrag);
+        card.addEventListener('pointercancel', endDrag);
+      }
+
+      function commitSwipe(action) {
+        if (state.swipeLock || state.currentIndex >= state.deck.length) return;
+        state.swipeLock = true;
+        closeDetailSheet();
+
+        const movie = state.deck[state.currentIndex];
+        const topCard = document.getElementById('topSwipeCard');
+        const nextCard = document.getElementById('nextSwipeCard');
+
+        if (topCard) {
+          const stamp = topCard.querySelector(action === 'like' ? '.stamp-like' : '.stamp-pass');
+          if (stamp) stamp.style.opacity = '1';
+          topCard.classList.add('fly-out');
+          const dir = action === 'like' ? 1 : -1;
+          topCard.style.transform = `translate3d(${dir * 420}px, 24px, 0) rotate(${dir * 20}deg)`;
+          topCard.style.opacity = '0';
+        }
+
+        if (nextCard) {
+          nextCard.style.transition = 'transform 0.28s ease, opacity 0.25s ease';
+          nextCard.style.transform = 'scale(1) translateY(0)';
+          nextCard.style.opacity = '1';
+        }
+
+        let triggeredMatch = false;
+        if (action === 'like') {
+          state.likesCount += 1;
+          // Guaranteed match on 2nd and 5th like (or if partner liked it after 1st like)
+          if (state.likesCount === 2 || state.likesCount === 5 || (state.likesCount > 2 && movie.partnerLiked)) {
+            triggeredMatch = true;
+            if (!state.matches.some(m => m.id === movie.id)) {
+              state.matches.push(movie);
+            }
+          }
+        }
+
+        state.history.push({ movie, action, triggeredMatch });
+        state.currentIndex += 1;
+
+        setTimeout(() => {
+          state.swipeLock = false;
+          if (triggeredMatch) {
+            openMatchScreen(movie);
+          } else {
+            renderDeck();
+          }
+        }, 260);
+      }
+
+      function undoLastSwipe() {
+        if (state.swipeLock || state.history.length === 0) return;
+        const last = state.history.pop();
+        state.currentIndex = Math.max(0, state.currentIndex - 1);
+        if (last.action === 'like') state.likesCount = Math.max(0, state.likesCount - 1);
+        if (last.triggeredMatch) state.matches = state.matches.filter(m => m.id !== last.movie.id);
+        renderDeck();
+        showToast(`Вернули «${last.movie.title}»`);
+      }
+
+      /* =========================================================
+         10. MOVIE DETAIL BOTTOM SHEET
+         ========================================================= */
+      function openDetailSheet(movie, context = 'home') {
+        state.sheetMovie = movie;
+        state.sheetContext = context;
+
+        const ecoBadge = movie.dynamicBadge || (movie.inPartnerList ? 'В «Буду смотреть» у Саши' : `${movie.tasteMatch}% совпадение вкусов`);
+
+        document.getElementById('detailSheetBody').innerHTML = `
+          <div class="flex items-start gap-3.5 mb-3.5">
+            <div class="w-[74px] h-[111px] rounded-[4px] overflow-hidden shrink-0 bg-[#121214] relative">
+              ${getMovieArtHTML(movie)}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="mb-2">${getRatingBadgeHTML(movie, 'md')}</div>
+              <h3 class="text-[19px] font-extrabold text-white leading-tight">${movie.title}</h3>
+              <p class="text-[12.5px] text-[#8E8E93] mt-1 tabular-nums">${movie.year} • ${movie.duration} мин</p>
+              <p class="text-[12px] text-[#FF7A00] font-semibold mt-0.5">${movie.genre}</p>
+            </div>
+          </div>
+
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#202022] text-[11.5px] font-semibold text-white/90 mb-3">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#FF5500]"></span>
+            <span>${ecoBadge}</span>
+          </div>
+
+          <p class="text-[13.5px] leading-[1.48] text-white/85 mb-4">${movie.description}</p>
+
+          <div class="space-y-2 text-[13px]">
+            <div class="flex gap-2">
+              <span class="text-[#8E8E93] w-20 shrink-0">Режиссёр</span>
+              <span class="text-white font-semibold">${movie.director}</span>
+            </div>
+            <div class="flex gap-2">
+              <span class="text-[#8E8E93] w-20 shrink-0">В ролях</span>
+              <span class="text-white/90">${movie.actors.join(', ')}</span>
+            </div>
+          </div>
+        `;
+
+        const actionsEl = document.getElementById('detailSheetActions');
+        if (context === 'deck') {
+          actionsEl.innerHTML = `
+            <div class="grid grid-cols-[1fr_1.45fr] gap-2.5">
+              <button type="button" data-sheet-action="pass" class="btn-kp-gray h-[46px] text-[14px]">Мимо</button>
+              <button type="button" data-sheet-action="like" class="btn-kp-white h-[46px] px-3 text-[13.5px] whitespace-nowrap">Хочу посмотреть</button>
+            </div>
+          `;
+        } else {
+          actionsEl.innerHTML = `
+            <button type="button" data-sheet-action="watch" class="btn-kp-orange w-full h-[48px] text-[15.5px] flex items-center justify-center gap-2">
+              <svg width="12" height="14" viewBox="0 0 13 15" fill="none"><polygon points="0,0 13,7.5 0,15" fill="#FFFFFF"/></svg>
+              <span>Смотреть</span>
+            </button>
+          `;
+        }
+
+        document.getElementById('sheetBackdrop').classList.add('open');
+        document.getElementById('detailSheet').classList.add('open');
+      }
+
+      function closeDetailSheet() {
+        document.getElementById('sheetBackdrop').classList.remove('open');
+        document.getElementById('detailSheet').classList.remove('open');
+      }
+
+      /* =========================================================
+         11. SCREEN 4A («ЕСТЬ МЭТЧ!») & 4B (SUMMARY / «АНТИ-ТУПИК»)
+         ========================================================= */
+      function openMatchScreen(movie) {
+        state.activeMatchMovie = movie;
+        document.getElementById('matchMovieCard').innerHTML = `
+          <div class="relative h-[220px]">
+            ${getMovieArtHTML(movie)}
+            <div class="absolute inset-0 bg-gradient-to-t from-[#1A1A1C] via-black/25 to-transparent pointer-events-none"></div>
+            <div class="absolute top-3 left-3 z-10">${getRatingBadgeHTML(movie, 'md')}</div>
+            <div class="absolute top-3 right-3 z-10 kp-glass-pill px-2.5 py-1 text-[11px] font-semibold text-white tabular-nums">${movie.duration} мин</div>
+            <div class="absolute bottom-3 left-3.5 right-3.5 z-10">
+              <h3 class="text-[20px] font-extrabold text-white leading-tight">${movie.title}</h3>
+              <p class="text-[12.5px] text-white/75 mt-0.5">${movie.year} • ${movie.genre}</p>
+            </div>
+          </div>
+        `;
+        navigateTo('screenMatch');
+      }
+
+      function showSummaryScreen(forceAntiDeadlock = false) {
+        const container = document.getElementById('summaryContent');
+        const list = forceAntiDeadlock ? [] : state.matches;
+
+        if (list.length > 0) {
+          container.innerHTML = `
+            <div class="mb-4">
+              <h2 class="text-[24px] font-extrabold text-white leading-tight">Ваши совпадения (${list.length})</h2>
+              <p class="text-[13px] text-[#8E8E93] mt-1">Понравились и вам, и Саше — запускайте в один тап</p>
+            </div>
+            <div class="space-y-3 mb-5">
+              ${list.map(m => `
+                <div class="bg-[#1A1A1C] rounded-[18px] p-3 flex items-center gap-3">
+                  <div class="w-[68px] h-[102px] rounded-[2px] overflow-hidden shrink-0 relative">
+                    ${getMovieArtHTML(m)}
+                    <div class="absolute top-[4px] left-[4px] z-10">${getRatingBadgeHTML(m, 'md')}</div>
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <div class="text-[15.5px] font-bold text-white leading-snug truncate">${m.title}</div>
+                    <div class="text-[12px] text-[#8E8E93] mt-0.5">${m.year} • ${m.genre}</div>
+                    <div class="text-[12px] text-white/70 mt-0.5 tabular-nums">${m.duration} мин</div>
+                    <button type="button" data-watch-id="${m.id}" data-together="1" class="btn-kp-orange mt-2.5 px-4 h-[34px] text-[12.5px] inline-flex items-center gap-1.5">
+                      <svg width="9" height="11" viewBox="0 0 13 15" fill="none"><polygon points="0,0 13,7.5 0,15" fill="#FFFFFF"/></svg>
+                      <span>Смотреть</span>
+                    </button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+            <button type="button" data-nav="screenSetup" class="btn-kp-gray w-full h-[46px] text-[14px]">
+              Собрать новую подборку
+            </button>
+          `;
+        } else {
+          const comp = MOVIES[6]; // 1+1 (8.8 Top-250)
+          container.innerHTML = `
+            <div class="mb-4">
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-[#FF5500]/20 text-[#FFB800] mb-2.5">
+                ✦ Анти-тупик
+              </span>
+              <h2 class="text-[21px] font-extrabold text-white leading-[1.22]">
+                Прямых совпадений не нашлось — но есть отличный компромисс
+              </h2>
+            </div>
+
+            <div class="bg-[#1A1A1C] rounded-[22px] overflow-hidden mb-4 border border-white/8">
+              <div class="relative h-[228px]">
+                ${getMovieArtHTML(comp)}
+                <div class="absolute inset-0 bg-gradient-to-t from-[#1A1A1C] via-black/30 to-transparent pointer-events-none"></div>
+                <div class="absolute top-3 left-3 z-10">${getRatingBadgeHTML(comp, 'md')}</div>
+                <div class="absolute top-3 right-3 z-10 kp-glass-pill px-3 py-1 text-[11px] font-bold text-[#4ADE80]">Топ-1 компромисс</div>
+                <div class="absolute bottom-3 left-3.5 right-3.5 z-10">
+                  <h3 class="text-[21px] font-extrabold text-white leading-tight">${comp.title}</h3>
+                  <p class="text-[12.5px] text-white/75 mt-0.5 tabular-nums">${comp.year} • ${comp.genre} • ${comp.duration} мин</p>
+                </div>
+              </div>
+              <div class="p-3.5">
+                <div class="text-[12.5px] font-bold text-[#32A832] mb-1">${comp.tasteMatch}% совпадение по вашим оценкам</div>
+                <p class="text-[12.5px] text-[#A0A0A8] leading-snug">${comp.description}</p>
+              </div>
+            </div>
+
+            <div class="space-y-2.5">
+              <button type="button" data-watch-id="${comp.id}" data-together="1" class="btn-kp-orange w-full h-[50px] text-[15.5px] flex items-center justify-center gap-[10px]">
+                <svg width="13" height="15" viewBox="0 0 13 15" fill="none"><polygon points="0,0 13,7.5 0,15" fill="#FFFFFF"/></svg>
+                <span>Смотреть компромисс</span>
+              </button>
+              <button type="button" data-nav="screenSetup" class="btn-kp-white w-full h-[46px] text-[14.5px]">
+                Собрать новые 10 фильмов
+              </button>
+            </div>
+          `;
+        }
+        navigateTo('screenSummary');
+      }
+
+      /* =========================================================
+         12. SCREEN 5 (SIMULATED VIDEO PLAYER)
+         ========================================================= */
+      function formatTimecode(sec) {
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        const s = Math.floor(sec % 60);
+        const p = v => String(v).padStart(2, '0');
+        return h > 0 ? `${p(h)}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`;
+      }
+
+      function openPlayer(movie, isTogether = true) {
+        state.prevScreenBeforePlayer = state.currentScreen === 'screenPlayer' ? 'screenHome' : state.currentScreen;
+        state.playerMovie = movie;
+        state.playerPlaying = true;
+        state.playerSeconds = 14;
+
+        document.getElementById('playerArtBg').innerHTML = getMovieArtHTML(movie);
+        document.getElementById('playerTitle').textContent = movie.title;
+        document.getElementById('playerMeta').textContent = `${movie.year} • 4K UHD • Русский 5.1`;
+        document.getElementById('playerTotalTime').textContent = formatTimecode(movie.duration * 60);
+        document.getElementById('playerTogetherBadge').classList.toggle('hidden', !isTogether);
+
+        navigateTo('screenPlayer');
+        updatePlayerUI();
+        startPlayerTimer();
+      }
+
+      function updatePlayerUI() {
+        const btn = document.getElementById('btnPlayerToggle');
+        const status = document.getElementById('playerStatusPill');
+        if (state.playerPlaying) {
+          btn.innerHTML = `<svg class="w-6 h-6 fill-current" viewBox="0 0 24 24"><rect x="6" y="5" width="4.5" height="14" rx="1"/><rect x="13.5" y="5" width="4.5" height="14" rx="1"/></svg>`;
+          status.textContent = 'Идёт воспроизведение…';
+        } else {
+          btn.innerHTML = `<svg width="18" height="20" viewBox="0 0 13 15" fill="none" class="ml-1"><polygon points="0,0 13,7.5 0,15" fill="#FFFFFF"/></svg>`;
+          status.textContent = 'Пауза';
+        }
+        const totalSec = (state.playerMovie ? state.playerMovie.duration : 120) * 60;
+        const pct = Math.min(100, Math.max(2, (state.playerSeconds / totalSec) * 100));
+        document.getElementById('playerCurrentTime').textContent = formatTimecode(state.playerSeconds);
+        document.getElementById('playerProgressBar').style.width = `${pct}%`;
+      }
+
+      function startPlayerTimer() {
+        stopPlayerTimer();
+        state.playerInterval = setInterval(() => {
+          if (state.playerPlaying && state.playerMovie) {
+            state.playerSeconds = Math.min(state.playerMovie.duration * 60, state.playerSeconds + 1);
+            updatePlayerUI();
+          }
+        }, 1000);
+      }
+
+      function stopPlayerTimer() {
+        if (state.playerInterval) {
+          clearInterval(state.playerInterval);
+          state.playerInterval = null;
+        }
+      }
+
+      /* =========================================================
+         13. EVENT BINDINGS & CLEAN DELEGATION
+         ========================================================= */
+      renderHomeScreen();
+      syncFilterChipsUI();
+      updatePartnerUI();
+
+      // Delegated navigation & dynamic action clicks inside phoneScreen
+      document.getElementById('phoneScreen').addEventListener('click', (e) => {
+        const navBtn = e.target.closest('[data-nav]');
+        if (navBtn) {
+          navigateTo(navBtn.dataset.nav);
+          return;
+        }
+
+        const watchBtn = e.target.closest('[data-watch-id]');
+        if (watchBtn) {
+          const m = MOVIES.find(x => x.id === Number(watchBtn.dataset.watchId)) || MOVIES[0];
+          openPlayer(m, watchBtn.dataset.together === '1');
+          return;
+        }
+
+        const posterCard = e.target.closest('[data-poster-id]');
+        if (posterCard) {
+          const m = MOVIES.find(x => x.id === Number(posterCard.dataset.posterId));
+          if (m) openDetailSheet(m, 'home');
+          return;
+        }
+
+        const actionBtn = e.target.closest('[data-action]');
+        if (actionBtn) {
+          if (actionBtn.dataset.action === 'open-setup') {
+            showToast('Раздел «Сериалы» — в прототипе активен сценарий «Выбрать вместе»');
+          } else if (actionBtn.dataset.action === 'open-setup-watchlist') {
+            showToast('Раздел «Вы хотели посмотреть» — в прототипе активен сценарий «Выбрать вместе»');
+          }
+          return;
+        }
+
+        const sheetBtn = e.target.closest('[data-sheet-action]');
+        if (sheetBtn) {
+          const act = sheetBtn.dataset.sheetAction;
+          if (act === 'watch' && state.sheetMovie) {
+            const m = state.sheetMovie;
+            closeDetailSheet();
+            openPlayer(m, false);
+          } else if (act === 'like') {
+            commitSwipe('like');
+          } else if (act === 'pass') {
+            commitSwipe('pass');
+          }
+        }
+      });
+
+      // Header notification bell, avatar & top tabs
+      document.getElementById('btnHeaderBell').addEventListener('click', () => {
+        showToast('Саша приглашает выбрать фильм на вечер', '#FF5500');
+      });
+
+      document.getElementById('btnHeaderAvatar').addEventListener('click', () => {
+        showToast('Подписка Яндекс Плюс активна', '#D438FF');
+      });
+
+      document.getElementById('topTabsBar').addEventListener('click', (e) => {
+        const tab = e.target.closest('[data-top-tab]');
+        if (!tab) return;
+        document.querySelectorAll('#topTabsBar [data-top-tab]').forEach(t => {
+          t.classList.toggle('active', t === tab);
+          t.classList.toggle('inactive', t !== tab);
+        });
+        if (tab.dataset.topTab !== 'Моё кино') {
+          showToast(`Вкладка «${tab.dataset.topTab}» — в прототипе активен сценарий «Выбрать вместе»`);
+        }
+      });
+
+      // Bottom Tab Bar (5 tabs with active state switching)
+      function setActiveBottomTab(tabName) {
+        document.querySelectorAll('#bottomTabBar [data-tab]').forEach(btn => {
+          const isActive = btn.dataset.tab === tabName;
+          btn.classList.toggle('text-[#FF5500]', isActive);
+          btn.classList.toggle('text-[#9A9A9E]', !isActive);
+          btn.classList.toggle('hover:text-white/85', !isActive);
+        });
+      }
+
+      document.getElementById('bottomTabBar').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-tab]');
+        if (!btn) return;
+        const name = btn.dataset.tab;
+        setActiveBottomTab(name);
+        if (name === 'Главное') {
+          navigateTo('screenHome');
+          const scrollArea = document.getElementById('homeScrollArea');
+          if (scrollArea) scrollArea.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          showToast(`Раздел «${name}» — в прототипе активен сценарий «Выбрать вместе»`);
+        }
+      });
+
+      // Hero buttons
+      document.getElementById('btnHeroWatch').addEventListener('click', () => openPlayer(MOVIES[0], false));
+
+      document.getElementById('btnHeroBookmark').addEventListener('click', (e) => {
+        state.heroBookmarked = !state.heroBookmarked;
+        e.currentTarget.classList.toggle('active-orange', state.heroBookmarked);
+        showToast(state.heroBookmarked ? 'Добавлено в «Буду смотреть»' : 'Убрано из «Буду смотреть»', state.heroBookmarked ? '#32A832' : '#8E8E93');
+      });
+
+      document.getElementById('btnHeroHide').addEventListener('click', (e) => {
+        state.heroHidden = !state.heroHidden;
+        e.currentTarget.classList.toggle('active-orange', state.heroHidden);
+        showToast(state.heroHidden ? 'Фильм скрыт из рекомендаций' : 'Фильм возвращён в рекомендации');
+      });
+
+      // Entry widget
+      document.getElementById('entryTogetherCard').addEventListener('click', () => navigateTo('screenSetup'));
+
+      // Screen 2 controls
+      document.getElementById('btnInviteLink').addEventListener('click', () => {
+        copyToClipboard('https://hd.kinopoisk.ru/together/room-kp2340', 'Ссылка-приглашение скопирована');
+      });
+
+      document.getElementById('partnerToggle').addEventListener('click', () => {
+        state.partnerReady = !state.partnerReady;
+        updatePartnerUI();
+        if (state.partnerReady) showToast('Саша подключилась к комнате', '#32A832');
+      });
+
+      document.getElementById('btnSimulatePartnerJoin').addEventListener('click', () => {
+        state.partnerReady = true;
+        updatePartnerUI();
+        showToast('Саша вошла в комнату ✓', '#32A832');
+      });
+
+      document.querySelectorAll('[data-filter-group]').forEach(group => {
+        const key = group.dataset.filterGroup;
+        group.addEventListener('click', (e) => {
+          const chip = e.target.closest('.pill-chip');
+          if (!chip) return;
+          group.querySelectorAll('.pill-chip').forEach(c => c.classList.remove('active'));
+          chip.classList.add('active');
+          state.filters[key] = chip.dataset.value;
+          updateSetupUI();
+        });
+      });
+
+      document.getElementById('btnStartSwipe').addEventListener('click', startSwipeSession);
+
+      // Screen 3 controls
+      document.getElementById('btnUndo').addEventListener('click', undoLastSwipe);
+      document.getElementById('btnPass').addEventListener('click', () => commitSwipe('pass'));
+      document.getElementById('btnLike').addEventListener('click', () => commitSwipe('like'));
+      document.getElementById('btnInfo').addEventListener('click', () => {
+        const m = state.deck[state.currentIndex];
+        if (m) openDetailSheet(m, 'deck');
+      });
+      document.getElementById('deckMatchPill').addEventListener('click', () => {
+        if (state.matches.length > 0) showSummaryScreen(false);
+      });
+
+      // Screen 4A Match controls
+      document.getElementById('btnMatchWatch').addEventListener('click', () => {
+        if (state.activeMatchMovie) openPlayer(state.activeMatchMovie, true);
+      });
+      document.getElementById('btnMatchKeepSwiping').addEventListener('click', () => {
+        if (state.currentIndex >= state.deck.length) {
+          showSummaryScreen(false);
+        } else {
+          navigateTo('screenDeck');
+          renderDeck();
+        }
+      });
+      document.getElementById('btnMatchShare').addEventListener('click', () => {
+        const title = state.activeMatchMovie ? state.activeMatchMovie.title : 'фильм';
+        copyToClipboard(`У нас мэтч на Кинопоиске! Смотрим «${title}»`, 'Результат скопирован для отправки');
+      });
+
+      // Bottom Sheet close
+      document.getElementById('sheetBackdrop').addEventListener('click', closeDetailSheet);
+      document.getElementById('btnCloseSheet').addEventListener('click', closeDetailSheet);
+
+      // Screen 5 Player controls
+      document.getElementById('btnClosePlayer').addEventListener('click', () => {
+        navigateTo(state.prevScreenBeforePlayer || 'screenHome');
+      });
+      document.getElementById('btnPlayerToggle').addEventListener('click', () => {
+        state.playerPlaying = !state.playerPlaying;
+        updatePlayerUI();
+      });
+      document.getElementById('btnSeekBack').addEventListener('click', () => {
+        if (!state.playerMovie) return;
+        state.playerSeconds = Math.max(0, state.playerSeconds - 10);
+        updatePlayerUI();
+      });
+      document.getElementById('btnSeekFwd').addEventListener('click', () => {
+        if (!state.playerMovie) return;
+        state.playerSeconds = Math.min(state.playerMovie.duration * 60, state.playerSeconds + 10);
+        updatePlayerUI();
+      });
+      document.getElementById('playerProgressTrack').addEventListener('click', (e) => {
+        if (!state.playerMovie) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        state.playerSeconds = Math.floor(ratio * state.playerMovie.duration * 60);
+        updatePlayerUI();
+      });
+      document.getElementById('btnPlayerAudio').addEventListener('click', () => showToast('Озвучка: Русский дубляж 5.1'));
+      document.getElementById('btnPlayerTV').addEventListener('click', () => showToast('Поиск телевизора в сети Wi-Fi…'));
+
+      // External Reviewer Panel
+      document.getElementById('revResetHome').addEventListener('click', () => {
+        state.partnerReady = true;
+        state.emptyWatchlistMode = false;
+        state.filters = { source: 'watchlist', mood: 'any', duration: 'any' };
+        state.matches = [];
+        state.history = [];
+        state.likesCount = 0;
+        state.currentIndex = 0;
+        const emptyToggle = document.getElementById('revEmptyWatchlistToggle');
+        emptyToggle.classList.remove('on');
+        emptyToggle.setAttribute('aria-checked', 'false');
+        syncFilterChipsUI();
+        updatePartnerUI();
+        setActiveBottomTab('Главное');
+        navigateTo('screenHome');
+        showToast('Демо сброшено на Главную');
+      });
+
+      document.getElementById('revQuickMatch').addEventListener('click', () => {
+        state.partnerReady = true;
+        if (state.deck.length === 0) state.deck = buildCascadingDeck().deck;
+        const sample = state.deck[1] || MOVIES[1];
+        if (!state.matches.some(m => m.id === sample.id)) state.matches.push(sample);
+        openMatchScreen(sample);
+      });
+
+      document.getElementById('revQuickAntiDeadlock').addEventListener('click', () => {
+        showSummaryScreen(true);
+      });
+
+      document.getElementById('revEmptyWatchlistToggle').addEventListener('click', (e) => {
+        state.emptyWatchlistMode = !state.emptyWatchlistMode;
+        e.currentTarget.classList.toggle('on', state.emptyWatchlistMode);
+        e.currentTarget.setAttribute('aria-checked', String(state.emptyWatchlistMode));
+        state.filters.source = 'watchlist';
+        syncFilterChipsUI();
+        updateSetupUI();
+        if (state.currentScreen !== 'screenSetup') navigateTo('screenSetup');
+        showToast(state.emptyWatchlistMode ? 'Режим: пустой «Буду смотреть»' : 'Режим: обычные списки');
+      });
+
+      // Desktop keyboard shortcuts
+      document.addEventListener('keydown', (e) => {
+        if (state.currentScreen !== 'screenDeck') return;
+        if (e.key === 'ArrowRight') commitSwipe('like');
+        else if (e.key === 'ArrowLeft') commitSwipe('pass');
+        else if (e.key === 'ArrowUp') {
+          const m = state.deck[state.currentIndex];
+          if (m) openDetailSheet(m, 'deck');
+        } else if (e.key === 'Escape') closeDetailSheet();
+        else if (e.key.toLowerCase() === 'z') undoLastSwipe();
+      });
+    });
+  </script>
+</body>
+</html>
